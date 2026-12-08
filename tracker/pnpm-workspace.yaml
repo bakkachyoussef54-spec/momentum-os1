@@ -1,0 +1,4 @@
+# Standalone app; keeps pnpm from treating this folder as part of the parent export.
+minimumReleaseAge: 10080
+allowBuilds:
+  esbuild: true
