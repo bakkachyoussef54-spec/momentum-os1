@@ -2,8 +2,9 @@ import { useRef, useState } from "react";
 import { Download, HardDrive, Moon, RotateCcw, Sun, Upload } from "lucide-react";
 import { Card, ConfirmDialog } from "../components/ui";
 import { useTheme } from "../lib/theme";
-import { AppCard, CsvExport, GoalManager, HabitManager } from "../components/SettingsSections";
-import { defaultData, type AppData } from "../lib/defaults";
+import { AppCard, CsvExport, GoalManager, HabitManager, PlanStartCard, ResetDialog } from "../components/SettingsSections";
+import { useNotify } from "../components/Celebrate";
+import { type AppData } from "../lib/defaults";
 import { validateData } from "../lib/validate";
 import { STORAGE_KEY, useStore } from "../lib/store";
 
@@ -14,6 +15,7 @@ export default function SettingsPage() {
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState<AppData | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const notify = useNotify();
 
   const download = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -69,6 +71,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <PlanStartCard />
       <HabitManager />
       <GoalManager />
 
@@ -98,7 +101,7 @@ export default function SettingsPage() {
         <div className="settings-actions">
           <div>
             <h3>Reset to default plan</h3>
-            <p className="muted small">Deletes all check-ins, reviews and body logs and restores the default habits, goals and milestones.</p>
+            <p className="muted small">Deletes all check-ins, reviews and body logs, restores the default habits, goals and milestones, and returns to Day 1. Your to-do list is kept.</p>
           </div>
           <button className="btn btn-danger" onClick={() => setConfirmReset(true)}><RotateCcw size={16} /> Reset</button>
         </div>
@@ -118,16 +121,13 @@ export default function SettingsPage() {
         />
       )}
       {confirmReset && (
-        <ConfirmDialog
-          title="Reset everything?"
-          message="All your progress will be permanently deleted. Download a backup first if you might want it back."
-          confirmLabel="Reset to defaults"
-          danger
+        <ResetDialog
           onCancel={() => setConfirmReset(false)}
-          onConfirm={() => {
-            replace(defaultData());
+          onDone={() => {
             setConfirmReset(false);
-            setMsg({ kind: "ok", text: "Reset to the default plan." });
+            setMsg(null);
+            notify("Reset complete", "Default plan restored. You're back on Day 1.");
+            window.location.hash = "#/dashboard";
           }}
         />
       )}

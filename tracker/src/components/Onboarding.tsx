@@ -29,7 +29,7 @@ interface Step {
 }
 
 export default function Onboarding() {
-  const { today } = useStore();
+  const { today, started } = useStore();
   const [open, setOpen] = useState(() => !seen());
   const [step, setStep] = useState(0);
 
@@ -69,12 +69,21 @@ export default function Onboarding() {
     {
       icon: <CalendarDays size={18} />,
       eyebrow: "Step 1 of 3",
-      title: today < PLAN_START ? `Day 1 is ${fmt(PLAN_START, { month: "long", day: "numeric" })}` : `Day 1 was ${fmt(PLAN_START, { month: "long", day: "numeric" })}`,
+      title: !started
+        ? "Day 1 starts when you do"
+        : today < PLAN_START
+          ? `Day 1 is ${fmt(PLAN_START, { month: "long", day: "numeric" })}`
+          : today === PLAN_START
+            ? "Today is Day 1"
+            : `Day 1 was ${fmt(PLAN_START, { month: "long", day: "numeric" })}`,
       body: (
         <>
-          Your plan runs {PLAN_DAYS} days, to {fmt(PLAN_END, { month: "long", day: "numeric", year: "numeric" })}, in three months:
-          <strong> Build the foundation</strong>, <strong>Portfolio & first client</strong> and <strong>Make money</strong>. Check in every day on
-          the Dashboard. You can fix past days, never future ones.
+          Your plan runs {PLAN_DAYS} days in three months: <strong>Build the foundation</strong>, <strong>Portfolio & first client</strong> and{" "}
+          <strong>Make money</strong>.{" "}
+          {started
+            ? `It ends ${fmt(PLAN_END, { month: "long", day: "numeric", year: "numeric" })}.`
+            : "Press Start my 90 days, or check in your first habit, and that day becomes Day 1. You can change the start date in Settings."}{" "}
+          Check in every day on the Dashboard. Each day locks when it ends, and past days stay in History.
         </>
       ),
       visual: (

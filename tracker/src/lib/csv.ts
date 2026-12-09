@@ -1,5 +1,6 @@
 import { addDays, fmt, range } from "./dates";
-import { AREAS, type AppData } from "./defaults";
+import { type AppData } from "./defaults";
+import { goalCategory } from "./categories";
 import { dayStats, elapsedDays, goalProgress, isDone, isScheduled, isStrong, avgCompletion } from "./stats";
 
 type Cell = string | number | null | undefined;
@@ -15,7 +16,7 @@ function esc(v: Cell): string {
 const table = (rows: Cell[][]) => rows.map((r) => r.map(esc).join(",")).join("\r\n");
 const pct = (v: number | null) => (v == null ? "" : Math.round(v * 100));
 
-export type CsvSection = "checkins" | "goals" | "body" | "reviews" | "milestones";
+export type CsvSection = "checkins" | "goals" | "body" | "reviews" | "milestones" | "todos";
 
 export const CSV_SECTIONS: { id: CsvSection; label: string }[] = [
   { id: "checkins", label: "Daily check-ins" },
@@ -23,6 +24,7 @@ export const CSV_SECTIONS: { id: CsvSection; label: string }[] = [
   { id: "body", label: "Body log" },
   { id: "reviews", label: "Weekly reviews" },
   { id: "milestones", label: "Milestones" },
+  { id: "todos", label: "To-do list" },
 ];
 
 function rows(d: AppData, today: string, section: CsvSection): Cell[][] {
@@ -46,8 +48,8 @@ function rows(d: AppData, today: string, section: CsvSection): Cell[][] {
     }
     case "goals":
       return [
-        ["Area", "Goal", "Start", "Current", "Target", "Unit", "Progress %"],
-        ...d.goals.map((g) => [AREAS[g.area].name, g.name, g.start, g.current, g.target, g.unit, Math.round(goalProgress(g.start, g.current, g.target) * 100)]),
+        ["Category", "Goal", "Start", "Current", "Target", "Unit", "Progress %"],
+        ...d.goals.map((g) => [goalCategory(g), g.name, g.start, g.current, g.target, g.unit, Math.round(goalProgress(g.start, g.current, g.target) * 100)]),
       ];
     case "body":
       return [
@@ -67,6 +69,8 @@ function rows(d: AppData, today: string, section: CsvSection): Cell[][] {
       ];
     case "milestones":
       return [["Month", "Milestone", "Done"], ...d.milestones.map((m) => [m.month, m.text, m.done ? "yes" : "no"])];
+    case "todos":
+      return [["Title", "Due date", "Priority", "Done"], ...(d.todos ?? []).map((t) => [t.title, t.date ?? "", t.priority, t.done ? "yes" : "no"])];
   }
 }
 

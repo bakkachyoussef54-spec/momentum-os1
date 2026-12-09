@@ -9,10 +9,12 @@ import {
   Dumbbell,
   Flame,
   ListChecks,
+  Lock,
   NotebookPen,
   Pause,
   Play,
   Plus,
+  Rocket,
   RotateCcw,
   Settings,
   Target,
@@ -20,9 +22,13 @@ import {
 } from "lucide-react";
 import { AreaTag, Card, EmptyState, ProgressBar, Ring } from "../components/ui";
 import { useToggleHabit } from "../components/Celebrate";
+import { sortTodos, TodoAddForm, TodoItem } from "../components/Todos";
+import { HabitIcon } from "../lib/icons";
+import { setStartDate } from "../lib/actions";
 import { addDays, diffDays, fmt, fmtLong, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
-import { AREAS, AREA_IDS, HABIT, MONTHS, PLAN_DAYS, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
+import { AREAS, HABIT, MONTHS, PLAN_DAYS, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
 import { weeklyCompletion } from "../lib/insights";
+import { allCategories, categoryColor, goalCategory } from "../lib/categories";
 import {
   avgCompletion,
   countDone,
@@ -52,9 +58,11 @@ function greeting(now = new Date()) {
 export default function Dashboard() {
   const { today } = useStore();
   const toggle = useToggleHabit();
-  const lastEditable = minKey(maxKey(today, PLAN_START), PLAN_END);
+  const lastViewable = minKey(maxKey(today, PLAN_START), PLAN_END);
   const [picked, setPicked] = useState<DateKey | null>(null);
-  const date = picked && picked >= PLAN_START && picked <= lastEditable ? picked : lastEditable;
+  const date = picked && picked >= PLAN_START && picked <= lastViewable ? picked : lastViewable;
+  // Only today is editable; past days lock when they end, and the plan may not have begun.
+  const readOnly = date !== today || today < PLAN_START;
 
   return (
     <div className="dash">
@@ -70,16 +78,16 @@ export default function Dashboard() {
             <button className="icon-btn bordered" aria-label="Previous day" disabled={date <= PLAN_START} onClick={() => setPicked(addDays(date, -1))}>
               <ChevronLeft size={18} />
             </button>
-            <button className="btn btn-sm" disabled={date === lastEditable} onClick={() => setPicked(null)} aria-label="Jump to today">
+            <button className="btn btn-sm" disabled={date === lastViewable} onClick={() => setPicked(null)} aria-label="Jump to today">
               Today
             </button>
-            <button className="icon-btn bordered" aria-label="Next day" disabled={date >= lastEditable} onClick={() => setPicked(addDays(date, 1))}>
+            <button className="icon-btn bordered" aria-label="Next day" disabled={date >= lastViewable} onClick={() => setPicked(addDays(date, 1))}>
               <ChevronRight size={18} />
             </button>
           </div>
         }
       >
-        <Tasks date={date} disabled={today < PLAN_START} onToggle={(id) => toggle(id, date)} />
+        <Tasks date={date} disabled={readOnly} onToggle={(id) => toggle(id, date)} />
       </Card>
 
       <div className="dash-side">
@@ -87,12 +95,14 @@ export default function Dashboard() {
         <Shortcuts />
       </div>
 
+      <DashTodos />
+
       <WeeklyActivity />
       <Upcoming />
       <Status />
 
       <CompletionCard />
-      <Card className="dash-heat" title="90-day heatmap" subtitle="Green = Strong Day (≥7/8). Click a day to edit it.">
+      <Card className="dash-heat" title="90-day heatmap" subtitle="Green = Strong Day (≥7/8). Click a past day to view it.">
         <Heatmap onPick={setPicked} />
       </Card>
 
@@ -101,87 +111,225 @@ export default function Dashboard() {
   );
 }
 
+/* ---------------- To-do (dashboard) ---------------- */
+
+function DashTodos() {
+  const { data, today } = useStore();
+  const todos = data.todos ?? [];
+  // Due today or overdue (open), plus what was finished today; otherwise the next few upcoming.
+  const now = todos.filter((t) => (t.date != null && t.date <= today && !t.done) || (t.date === today && t.done));
+  const upcoming = sortTodos(todos.filter((t) => !t.done && (t.date == null || t.date > today))).slice(0, 3);
+  const list = sortTodos(now).slice(0, 6);
+  const open = todos.filter((t) => !t.done).length;
+  return (
+    <Card
+      className="dash-todo"
+      title="To-Do"
+      subtitle={`${now.filter((t) => !t.done).length} due today · ${open} open · not counted as habits`}
+      action={<a className="link" href="#/todo">View all</a>}
+    >
+      <TodoAddForm compact />
+      {list.length > 0 ? (
+        <ul className="todo-list">
+          {list.map((t) => (
+            <TodoItem key={t.id} todo={t} compact />
+          ))}
+        </ul>
+      ) : upcoming.length > 0 ? (
+        <>
+          <p className="muted small todo-sub">Nothing due today. Coming up:</p>
+          <ul className="todo-list">
+            {upcoming.map((t) => (
+              <TodoItem key={t.id} todo={t} />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="muted small todo-sub">No tasks for today. Add one above; it won't affect your habit score.</p>
+      )}
+    </Card>
+  );
+}
+
 /* ---------------- Hero ---------------- */
 
 function Hero() {
-  const { data, today } = useStore();
-  const { chart } = useTheme();
-  const gid = useId();
+  const { data, today, started, update } = useStore();
   const day = planDay(today);
   const month = monthFor(day);
-  const end = minKey(today, PLAN_END);
-  const start = maxKey(PLAN_START, addDays(end, -20));
-  // An unfinished today with no check-ins would end the wave on a misleading 0%.
-  const rows = (end < PLAN_START ? [] : range(start, end))
-    .filter((k) => k < today || dayStats(data, k).done > 0)
-    .map((k) => ({ key: k, label: fmtShort(k), pct: Math.round(dayStats(data, k).pct * 100) }));
-  // A gradient stroke on a perfectly flat line has a zero-height box and doesn't paint.
-  const flat = rows.every((r) => r.pct === rows[0]?.pct);
   const daysLeft = today < PLAN_START ? PLAN_DAYS : Math.max(0, diffDays(today, PLAN_END));
-  const avg = avgCompletion(data, rows.map((r) => r.key));
+  const last14 = range(addDays(today, -13), today).filter((k) => k < today || dayStats(data, k).done > 0);
+  const avg = avgCompletion(data, last14);
 
   return (
     <section className="card hero" aria-label="Overview">
-      <div className="hero-text">
-        <p className="hero-date">{fmt(today, { weekday: "long", month: "long", day: "numeric" })}</p>
-        <h2 className="hero-title">
-          {greeting()}, <span className="grad-text">{USER_NAME}</span>
-        </h2>
-        <p className="hero-day">
-          Day <strong className="num">{day}</strong>
-          <span className="muted"> / {PLAN_DAYS}</span>
-        </p>
-        <p className="hero-sub">
-          Month {month.n} · {month.theme}
-        </p>
+      <div className="hero-head">
+        <div className="hero-text">
+          <p className="hero-date">{fmt(today, { weekday: "long", month: "long", day: "numeric" })}</p>
+          <h2 className="hero-title">
+            {greeting()}, <span className="grad-text">{USER_NAME}</span>
+          </h2>
+          <p className="hero-day">
+            Day <strong className="num">{day}</strong>
+            <span className="muted"> / {PLAN_DAYS}</span>
+            <span className="hero-sub"> · Month {month.n}: {month.theme}</span>
+          </p>
+        </div>
         <div className="hero-chips">
-          <span className="chip">
-            <span className="dot dot-blue" /> {today > PLAN_END ? "Plan complete" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
-          </span>
-          <span className="chip">
-            <span className="dot dot-purple" /> {fmtPct(avg)} avg · last {rows.length || 0} days
-          </span>
+          {started ? (
+            <>
+              <span className="chip">
+                <span className="dot dot-blue" /> {today > PLAN_END ? "Plan complete" : today < PLAN_START ? `Starts ${fmt(PLAN_START, { month: "short", day: "numeric" })}` : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+              </span>
+              <span className="chip">
+                <span className="dot dot-purple" /> {fmtPct(avg)} avg · 14 days
+              </span>
+            </>
+          ) : (
+            <button className="btn btn-primary btn-start" onClick={() => update((d) => setStartDate(d, today))}>
+              <Rocket size={15} /> Start my 90 days
+            </button>
+          )}
         </div>
       </div>
-      <div className="hero-wave">
-        {rows.length > 1 ? (
-          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
-            <AreaChart data={rows} margin={{ top: 12, right: 6, left: 6, bottom: 4 }}>
-              <defs>
-                <linearGradient id={`${gid}s`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stopColor={chart.blue} />
-                  <stop offset="1" stopColor={chart.purple} />
-                </linearGradient>
-                <linearGradient id={`${gid}f`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={chart.purple} stopOpacity={0.32} />
-                  <stop offset="1" stopColor={chart.blue} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="label" hide />
-              <YAxis domain={[0, 100]} hide />
-              <Tooltip
-                cursor={{ stroke: chart.grid, strokeWidth: 1 }}
-                contentStyle={{ background: chart.tooltipBg, border: `1px solid ${chart.tooltipBorder}`, borderRadius: 12, color: chart.tooltipText }}
-                labelStyle={{ color: chart.tooltipText, fontWeight: 600 }}
-                formatter={(v) => [`${v}%`, "Completion"]}
-              />
-              <Area
-                type="monotone"
-                dataKey="pct"
-                stroke={flat ? chart.blue : `url(#${gid}s)`}
-                strokeWidth={2.5}
-                fill={`url(#${gid}f)`}
-                dot={false}
-                activeDot={{ r: 4, fill: chart.purple, stroke: "#fff", strokeWidth: 1.5 }}
-                animationDuration={900}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="hero-wave-empty">Your completion wave starts on Day 1.</p>
-        )}
-      </div>
+      <TrendChart />
     </section>
+  );
+}
+
+/* ---------------- Completion trend (hero chart) ---------------- */
+
+const WINDOW = 14;
+
+interface TrendRow {
+  key: DateKey;
+  current: number | null;
+  previous: number | null;
+}
+
+function TrendTooltip({ active, payload }: { active?: boolean; payload?: { payload: TrendRow }[] }) {
+  if (!active || !payload?.length) return null;
+  const r = payload[0].payload;
+  return (
+    <div className="trend-tip">
+      <p className="trend-tip-date">{fmt(r.key, { weekday: "short", month: "short", day: "numeric" })}</p>
+      <p className="trend-tip-row">
+        <span className="trend-swatch cur" /> <span>This period</span>
+        <strong className="num">{r.current == null ? "—" : `${r.current}%`}</strong>
+      </p>
+      <p className="trend-tip-row">
+        <span className="trend-swatch prev" /> <span>Previous {WINDOW} days</span>
+        <strong className="num">{r.previous == null ? "—" : `${r.previous}%`}</strong>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Daily completion for a 14-day window as a smooth curve, with the 14 days before it dashed
+ * for comparison. Same data as before; early in the plan the window is the first 14 days so
+ * the curve grows left to right instead of being a lone segment.
+ */
+function TrendChart() {
+  const { data, today, started } = useStore();
+  const { chart, theme } = useTheme();
+  const gid = useId().replace(/:/g, "");
+
+  const end = minKey(maxKey(today, addDays(PLAN_START, WINDOW - 1)), PLAN_END);
+  const start = maxKey(PLAN_START, addDays(end, -(WINDOW - 1)));
+  const pctOf = (k: DateKey) => Math.round(dayStats(data, k).pct * 100);
+  // An unfinished today with no check-ins would end the curve on a misleading 0%.
+  const counted = (k: DateKey) => k >= PLAN_START && k <= today && (k < today || dayStats(data, k).done > 0);
+  const rows: TrendRow[] = range(start, end).map((k) => {
+    const p = addDays(k, -WINDOW);
+    return { key: k, current: counted(k) ? pctOf(k) : null, previous: p >= PLAN_START && p < today ? pctOf(p) : null };
+  });
+  const hasCurrent = rows.some((r) => r.current != null);
+  const hasPrevious = rows.some((r) => r.previous != null);
+  const line = theme === "dark" ? ["#818cf8", "#a855f7", "#d946ef"] : ["#6366f1", "#8b5cf6", "#c026d3"];
+
+  if (!started || !hasCurrent)
+    return (
+      <div className="trend-empty">
+        <svg viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 62 C 60 58, 90 30, 150 36 S 250 60, 300 34 S 370 18, 400 22" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="4 6" />
+        </svg>
+        <p>{started ? "Check in today to draw your first point." : "Your completion curve starts on Day 1."}</p>
+      </div>
+    );
+
+  return (
+    <div className="trend">
+      <div className="trend-legend" aria-hidden="true">
+        <span><i className="trend-swatch cur" /> Daily completion</span>
+        {hasPrevious && <span><i className="trend-swatch prev" /> Previous {WINDOW} days</span>}
+      </div>
+      <div className="trend-chart">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
+          <AreaChart data={rows} margin={{ top: 10, right: 8, left: -8, bottom: 0 }}>
+            <defs>
+              {/* userSpaceOnUse so a flat line still paints (objectBoundingBox has zero height). */}
+              <linearGradient id={`${gid}line`} gradientUnits="userSpaceOnUse" x1="0%" y1="0" x2="100%" y2="0">
+                <stop offset="0" stopColor={line[0]} />
+                <stop offset="0.55" stopColor={line[1]} />
+                <stop offset="1" stopColor={line[2]} />
+              </linearGradient>
+              <linearGradient id={`${gid}fill`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#8b5cf6" stopOpacity={theme === "dark" ? 0.38 : 0.26} />
+                <stop offset="0.6" stopColor="#6366f1" stopOpacity={0.08} />
+                <stop offset="1" stopColor="#6366f1" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke={chart.grid} strokeDasharray="3 6" />
+            <XAxis
+              dataKey="key"
+              tickLine={false}
+              axisLine={false}
+              tick={{ fill: chart.axis, fontSize: 11 }}
+              tickFormatter={(k: string) => (k === today ? "Today" : fmt(k, { month: "short", day: "numeric" }))}
+              interval="preserveStartEnd"
+              minTickGap={28}
+              tickMargin={8}
+            />
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={{ fill: chart.axis, fontSize: 11 }}
+              tickLine={false}
+              axisLine={false}
+              width={44}
+            />
+            <Tooltip content={<TrendTooltip />} cursor={{ stroke: chart.purple, strokeWidth: 1, strokeDasharray: "4 4", strokeOpacity: 0.7 }} />
+            <Area
+              type="monotone"
+              dataKey="previous"
+              stroke={chart.axis}
+              strokeOpacity={0.7}
+              strokeWidth={1.5}
+              strokeDasharray="5 5"
+              fill="none"
+              dot={false}
+              activeDot={{ r: 3, fill: chart.axis, stroke: "none" }}
+              connectNulls
+              isAnimationActive={false}
+            />
+            <Area
+              className="trend-line"
+              type="monotone"
+              dataKey="current"
+              stroke={`url(#${gid}line)`}
+              strokeWidth={3}
+              strokeLinecap="round"
+              fill={`url(#${gid}fill)`}
+              dot={false}
+              activeDot={{ r: 6, fill: line[1], stroke: theme === "dark" ? "#fff" : "#fff", strokeWidth: 2.5, className: "trend-dot" }}
+              animationDuration={900}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 }
 
@@ -274,7 +422,7 @@ type Status = "completed" | "progress" | "pending" | "missed";
 const STATUS_LABEL: Record<Status, string> = { completed: "Completed", progress: "In progress", pending: "Pending", missed: "Missed" };
 
 function Tasks({ date, disabled, onToggle }: { date: DateKey; disabled: boolean; onToggle: (id: string) => void }) {
-  const { data, today } = useStore();
+  const { data, today, started } = useStore();
   const [popped, setPopped] = useState<string | null>(null);
   const scheduled = data.habits.filter((h) => isScheduled(h, date));
   const resting = data.habits.filter((h) => !isScheduled(h, date));
@@ -301,7 +449,15 @@ function Tasks({ date, disabled, onToggle }: { date: DateKey; disabled: boolean;
 
   return (
     <div className="checklist">
-      {disabled && <p className="notice">The plan starts on {fmtLong(PLAN_START)}. Check-ins open that day.</p>}
+      {today < PLAN_START ? (
+        <p className="notice">Your plan starts on {fmtLong(PLAN_START)}. Check-ins open that day.</p>
+      ) : date < today ? (
+        <p className="notice notice-lock">
+          <Lock size={14} /> This day has ended and is read-only. See every past day in <a className="link" href="#/history">History</a>.
+        </p>
+      ) : !started ? (
+        <p className="notice">Your 90 days haven't started yet. Press <strong>Start my 90 days</strong> or check in your first habit to make today Day 1.</p>
+      ) : null}
       {rows.length > 0 && (
         <div className="status-summary">
           {(Object.keys(STATUS_LABEL) as Status[])
@@ -329,9 +485,13 @@ function Tasks({ date, disabled, onToggle }: { date: DateKey; disabled: boolean;
           <span className="checkbox round" aria-hidden="true">
             <Check size={14} strokeWidth={3} />
           </span>
+          <span className="habit-icon" style={{ ["--area" as string]: AREAS[h.area].color }} aria-hidden="true">
+            <HabitIcon habit={h} size={15} />
+          </span>
           <span className="check-main">
             <span className="check-name">{h.name}</span>
             <AreaTag area={h.area} />
+            {h.target && <span className="target-chip">{h.target}</span>}
           </span>
           <span className={`streak ${streak ? "on" : ""}`} title={`Current streak: ${streak} day${streak === 1 ? "" : "s"}`}>
             <Flame size={14} />
@@ -574,27 +734,31 @@ function Status() {
 
 function GoalsGlance() {
   const { data } = useStore();
+  const order = allCategories(data);
+  const rank = (cat: string) => (order.indexOf(cat) < 0 ? order.length : order.indexOf(cat));
+  const goals = [...data.goals].sort((a, b) => rank(goalCategory(a)) - rank(goalCategory(b)));
+  const cats = new Set(data.goals.map(goalCategory)).size;
   return (
     <Card
       className="dash-goals"
       title="Goals at a glance"
-      subtitle={`${data.goals.length} goal${data.goals.length === 1 ? "" : "s"} across ${new Set(data.goals.map((g) => g.area)).size} areas`}
+      subtitle={`${data.goals.length} goal${data.goals.length === 1 ? "" : "s"} across ${cats} categor${cats === 1 ? "y" : "ies"}`}
       action={data.goals.length > 0 && <a className="link" href="#/goals">Open goals</a>}
     >
       {data.goals.length ? (
         <div className="goal-glance">
-          {AREA_IDS.flatMap((a) => data.goals.filter((g) => g.area === a)).map((g) => (
+          {goals.map((g) => (
             <div key={g.id} className="glance-row">
               <div className="glance-top">
                 <span className="glance-name">
-                  <span className="swatch" style={{ background: AREAS[g.area].color }} />
+                  <span className="swatch" style={{ background: categoryColor(goalCategory(g)) }} title={goalCategory(g)} />
                   {g.name}
                 </span>
                 <span className="muted num">
                   {g.current} / {g.target} {g.unit}
                 </span>
               </div>
-              <ProgressBar value={goalProgress(g.start, g.current, g.target)} color={AREAS[g.area].color} label={g.name} thin />
+              <ProgressBar value={goalProgress(g.start, g.current, g.target)} color={categoryColor(goalCategory(g))} label={g.name} thin />
             </div>
           ))}
         </div>

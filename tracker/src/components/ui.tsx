@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Moon, Sun, X } from "lucide-react";
 import { AREAS, type AreaId } from "../lib/defaults";
 import { useTheme } from "../lib/theme";
@@ -106,17 +107,23 @@ export function Ring({ value, size = 136, stroke = 12, from = "#3b82f6", to = "#
 
 export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Latest onClose without re-running the focus effect on every parent render (e.g. while typing).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not(.icon-btn)")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       prev?.focus?.();
     };
-  }, [onClose]);
-  return (
+  }, []);
+  // Portal to <body>: a blurred (backdrop-filter) ancestor card would otherwise trap position:fixed.
+  return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <header className="modal-head">
@@ -128,7 +135,8 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

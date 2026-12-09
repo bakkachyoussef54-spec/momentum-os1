@@ -1,5 +1,5 @@
 import { addDays, type DateKey } from "./dates";
-import { BODY_GOAL, emptyReview, type AppData, type BodyLog, type Goal, type Habit, type WeeklyReview } from "./defaults";
+import { BODY_GOAL, defaultData, emptyReview, uid, type AppData, type BodyLog, type Goal, type Habit, type Todo, type WeeklyReview } from "./defaults";
 
 export function toggleCheck(d: AppData, habitId: string, day: DateKey): AppData {
   const cur = d.checks[day] ?? [];
@@ -66,3 +66,37 @@ export function deleteHabit(d: AppData, habitId: string): AppData {
 
 export const prevDay = (k: DateKey) => addDays(k, -1);
 export const nextDay = (k: DateKey) => addDays(k, 1);
+
+/* ---------- Plan start ---------- */
+
+export const setStartDate = (d: AppData, startDate: DateKey | null): AppData => ({ ...d, startDate });
+
+/**
+ * Reset to the default plan: clears check-ins, reviews and body logs, restores the default
+ * habits, goals and milestones, and un-starts the plan (Day 1). The to-do list and custom goal
+ * categories aren't part of the plan, so they're kept.
+ */
+export function resetPlan(d: AppData): AppData {
+  return { ...defaultData(), todos: d.todos ?? [], categories: d.categories ?? [] };
+}
+
+/* ---------- To-do ---------- */
+
+export function addTodo(d: AppData, t: Omit<Todo, "id" | "done" | "createdAt">): AppData {
+  const todo: Todo = { ...t, id: uid(), done: false, createdAt: Date.now() };
+  return { ...d, todos: [...(d.todos ?? []), todo] };
+}
+
+export const toggleTodo = (d: AppData, id: string): AppData => ({
+  ...d,
+  todos: (d.todos ?? []).map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+});
+
+export const deleteTodo = (d: AppData, id: string): AppData => ({ ...d, todos: (d.todos ?? []).filter((t) => t.id !== id) });
+
+/* ---------- Goal categories ---------- */
+
+export function addCategory(d: AppData, name: string): AppData {
+  const list = d.categories ?? [];
+  return list.some((c) => c.toLowerCase() === name.toLowerCase()) ? d : { ...d, categories: [...list, name] };
+}

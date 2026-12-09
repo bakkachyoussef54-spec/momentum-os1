@@ -8,6 +8,8 @@ import Review from "./pages/Review";
 import Body from "./pages/Body";
 import SettingsPage from "./pages/Settings";
 import Stats from "./pages/Stats";
+import History from "./pages/History";
+import TodoPage from "./pages/Todo";
 
 /** Hash routes look like `#/habits` or `#/habits/new` (opens the create modal). */
 function readRoute(): { page: Page; sub: string } {
@@ -49,6 +51,8 @@ export default function App() {
           {page === "review" && <Review />}
           {page === "body" && <Body />}
           {page === "stats" && <Stats />}
+          {page === "history" && <History />}
+          {page === "todo" && <TodoPage />}
           {page === "settings" && <SettingsPage />}
         </div>
       </main>
