@@ -53,6 +53,9 @@ export interface WeeklyReview {
   wentWell: string;
   didntWork: string;
   nextFocus: string;
+  /** Added later; optional so reviews saved by older versions still load. */
+  notes?: string;
+  plan?: string;
 }
 
 export interface BodyLog {
@@ -164,6 +167,8 @@ export const emptyReview = (): WeeklyReview => ({
   wentWell: "",
   didntWork: "",
   nextFocus: "",
+  notes: "",
+  plan: "",
 });
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);

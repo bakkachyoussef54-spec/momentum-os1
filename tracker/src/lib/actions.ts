@@ -1,5 +1,5 @@
 import { addDays, type DateKey } from "./dates";
-import { BODY_GOAL, emptyReview, type AppData, type BodyLog, type WeeklyReview } from "./defaults";
+import { BODY_GOAL, emptyReview, type AppData, type BodyLog, type Goal, type Habit, type WeeklyReview } from "./defaults";
 
 export function toggleCheck(d: AppData, habitId: string, day: DateKey): AppData {
   const cur = d.checks[day] ?? [];
@@ -16,6 +16,28 @@ export function patchReview(d: AppData, monday: DateKey, patch: Partial<WeeklyRe
 
 export function setGoalValue(d: AppData, goalId: string, current: number): AppData {
   return { ...d, goals: d.goals.map((g) => (g.id === goalId ? { ...g, current } : g)) };
+}
+
+export function upsertHabit(d: AppData, h: Habit): AppData {
+  return { ...d, habits: d.habits.some((x) => x.id === h.id) ? d.habits.map((x) => (x.id === h.id ? h : x)) : [...d.habits, h] };
+}
+
+export function upsertGoal(d: AppData, g: Goal): AppData {
+  return { ...d, goals: d.goals.some((x) => x.id === g.id) ? d.goals.map((x) => (x.id === g.id ? g : x)) : [...d.goals, g] };
+}
+
+export function deleteGoal(d: AppData, goalId: string): AppData {
+  return { ...d, goals: d.goals.filter((g) => g.id !== goalId) };
+}
+
+/** Moves a habit by `delta` places; order only affects display, never check-ins. */
+export function moveHabit(d: AppData, habitId: string, delta: number): AppData {
+  const i = d.habits.findIndex((h) => h.id === habitId);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= d.habits.length) return d;
+  const habits = [...d.habits];
+  [habits[i], habits[j]] = [habits[j], habits[i]];
+  return { ...d, habits };
 }
 
 /** Saves a body log (one per date) and syncs the matching Body goals. */

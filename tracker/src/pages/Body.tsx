@@ -1,10 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { History, LineChart as LineChartIcon, Plus, Save, Trash2 } from "lucide-react";
 import { Card, ConfirmDialog, EmptyState, NumberField } from "../components/ui";
 import { useTheme } from "../lib/theme";
 import { fmtShort, isDateKey } from "../lib/dates";
-import { uid, type BodyLog } from "../lib/defaults";
+import { BODY_GOAL, uid, type BodyLog } from "../lib/defaults";
 import { saveBodyLog } from "../lib/actions";
 import { useStore } from "../lib/store";
 
@@ -58,6 +58,10 @@ export default function Body() {
   const logs = [...data.bodyLogs].sort((a, b) => a.date.localeCompare(b.date));
   const chart = logs.map((l) => ({ label: fmtShort(l.date), pullups: l.pullups, dips: l.dips, pushups: l.pushups }));
   const hasStrength = logs.some((l) => l.pullups != null || l.dips != null || l.pushups != null);
+  const trend = logs
+    .filter((l) => l.weight != null || l.pullups != null)
+    .map((l) => ({ label: fmtShort(l.date), weight: l.weight, pullups: l.pullups }));
+  const weightGoal = data.goals.find((g) => g.id === BODY_GOAL.weight);
   const startLogging = () => {
     weightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     weightRef.current?.focus({ preventScroll: true });
@@ -120,6 +124,49 @@ export default function Body() {
           )}
         </Card>
       </div>
+
+      <Card title="Weight & pull-ups" subtitle="Weight on the left axis (kg), max pull-ups on the right">
+        {trend.length ? (
+          <div className="chart chart-tall">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
+              <LineChart data={trend} margin={{ top: 8, right: 0, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={c.grid} />
+                <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis
+                  yAxisId="kg"
+                  domain={["dataMin - 1", "dataMax + 1"]}
+                  tickFormatter={(v: number) => String(Math.round(v * 10) / 10)}
+                  tick={{ fill: c.axis, fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  unit=" kg"
+                  width={64}
+                />
+                <YAxis yAxisId="reps" orientation="right" allowDecimals={false} domain={[0, "dataMax + 2"]} tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} width={36} />
+                <Tooltip
+                  contentStyle={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 12, color: c.tooltipText }}
+                  labelStyle={{ color: c.tooltipText, fontWeight: 600 }}
+                  formatter={(v, name) => [name === "Weight" ? `${v} kg` : `${v} reps`, name]}
+                />
+                <Legend wrapperStyle={{ fontSize: 12, color: c.axis }} />
+                {weightGoal && (
+                  <ReferenceLine yAxisId="kg" y={weightGoal.target} stroke="#22c55e" strokeDasharray="4 4" strokeOpacity={0.7} />
+                )}
+                <Line yAxisId="kg" type="monotone" dataKey="weight" name="Weight" stroke="#34d399" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
+                <Line yAxisId="reps" type="monotone" dataKey="pullups" name="Pull-ups" stroke="#f97316" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
+              </LineChart>
+            </ResponsiveContainer>
+            {weightGoal && <p className="chart-note">Dashed line = weight target ({weightGoal.target} kg)</p>}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<LineChartIcon size={20} />}
+            title="No weight or pull-up data yet"
+            text="Log your weight and max pull-ups to see both trends side by side."
+            action={<button className="btn btn-primary" onClick={startLogging}><Plus size={16} /> Log a measurement</button>}
+          />
+        )}
+      </Card>
 
       <Card title="History" subtitle={`${logs.length} entr${logs.length === 1 ? "y" : "ies"}`}>
         {logs.length ? (

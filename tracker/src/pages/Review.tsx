@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { Activity, CalendarCheck, ChevronLeft, ChevronRight, Dumbbell, ShieldCheck, Sunrise } from "lucide-react";
+import { Activity, CalendarCheck, ChevronLeft, ChevronRight, Dumbbell, FileDown, ShieldCheck, Sunrise } from "lucide-react";
 import { Card, ProgressBar, StatCard } from "../components/ui";
 import { addDays, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
 import { AREAS, HABIT, PLAN_END, PLAN_START, emptyReview, type WeeklyReview } from "../lib/defaults";
 import { avgCompletion, countDone, fmtPct, outreachTarget } from "../lib/stats";
 import { patchReview } from "../lib/actions";
+import { exportWeekPdf } from "../lib/pdf";
 import { useStore } from "../lib/store";
 
 export default function Review() {
   const { data, update, today } = useStore();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const firstWeek = weekStart(PLAN_START);
   const lastWeek = weekStart(minKey(maxKey(today, PLAN_START), PLAN_END));
   const [monday, setMonday] = useState<DateKey>(lastWeek);
@@ -17,6 +20,17 @@ export default function Review() {
   const review = { ...emptyReview(), ...data.reviews[monday] };
   const target = outreachTarget(monday);
   const set = (patch: Partial<WeeklyReview>) => update((d) => patchReview(d, monday, patch));
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError("");
+    try {
+      await exportWeekPdf(data, monday, today);
+    } catch {
+      setExportError("Couldn't create the PDF. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const tracked = counted.length;
   const trackedLabel = tracked ? `${tracked} of 7 days tracked` : "No days tracked yet";
@@ -42,8 +56,14 @@ export default function Review() {
             <ChevronRight size={18} />
           </button>
         </div>
-        {monday === weekStart(today) && <span className="pill pill-accent">This week</span>}
+        <div className="row gap">
+          {monday === weekStart(today) && <span className="pill pill-accent">This week</span>}
+          <button className="btn" onClick={exportPdf} disabled={exporting}>
+            <FileDown size={16} /> {exporting ? "Preparing…" : "Export PDF"}
+          </button>
+        </div>
       </div>
+      {exportError && <p className="error small" role="alert">{exportError}</p>}
 
       <div className="grid-5">
         {stats.map((s) => <StatCard key={s.label} icon={s.icon} label={s.label} value={s.value} sub={s.sub} />)}
@@ -81,6 +101,31 @@ export default function Review() {
           </label>
         </div>
       </Card>
+
+      <div className="grid-2">
+        <Card title="Notes" subtitle="Anything worth remembering about this week">
+          <label className="field">
+            <span className="sr-only">Notes</span>
+            <textarea
+              rows={7}
+              value={review.notes ?? ""}
+              onChange={(e) => set({ notes: e.target.value })}
+              placeholder="Lessons, ideas, client conversations, how you felt…"
+            />
+          </label>
+        </Card>
+        <Card title="Plan for next week" subtitle={`${fmtShort(addDays(monday, 7))} – ${fmtShort(addDays(monday, 13))}`}>
+          <label className="field">
+            <span className="sr-only">Plan for next week</span>
+            <textarea
+              rows={7}
+              value={review.plan ?? ""}
+              onChange={(e) => set({ plan: e.target.value })}
+              placeholder={"Mon: …\nTue: …\nKey tasks, outreach target, workouts…"}
+            />
+          </label>
+        </Card>
+      </div>
     </div>
   );
 }

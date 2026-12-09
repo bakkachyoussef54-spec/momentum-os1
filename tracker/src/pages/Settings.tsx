@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Download, HardDrive, Moon, RotateCcw, Sun, Upload } from "lucide-react";
 import { Card, ConfirmDialog } from "../components/ui";
 import { useTheme } from "../lib/theme";
+import { AppCard, CsvExport, GoalManager, HabitManager } from "../components/SettingsSections";
 import { defaultData, type AppData } from "../lib/defaults";
 import { validateData } from "../lib/validate";
 import { STORAGE_KEY, useStore } from "../lib/store";
@@ -68,6 +69,9 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <HabitManager />
+      <GoalManager />
+
       <Card title="Backup & restore" subtitle="Download a copy regularly">
         <div className="settings-actions">
           <div>
@@ -86,6 +90,9 @@ export default function SettingsPage() {
         </div>
         {msg && <p className={msg.kind === "error" ? "error small" : "success small"} role="status">{msg.text}</p>}
       </Card>
+
+      <CsvExport />
+      <AppCard />
 
       <Card title="Danger zone" className="danger-card">
         <div className="settings-actions">

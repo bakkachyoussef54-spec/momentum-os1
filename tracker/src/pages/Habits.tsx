@@ -154,7 +154,7 @@ export default function Habits({ openNew }: { openNew?: boolean }) {
   );
 }
 
-function HabitModal({ habit, onClose, onSave, onDelete }: { habit: Habit | null; onClose: () => void; onSave: (h: Habit) => void; onDelete: (id: string) => void }) {
+export function HabitModal({ habit, onClose, onSave, onDelete }: { habit: Habit | null; onClose: () => void; onSave: (h: Habit) => void; onDelete: (id: string) => void }) {
   const [name, setName] = useState(habit?.name ?? "");
   const [area, setArea] = useState<AreaId>(habit?.area ?? "din");
   const [days, setDays] = useState<number[]>(habit?.days ?? EVERY_DAY);

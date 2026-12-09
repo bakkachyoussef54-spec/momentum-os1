@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Fragment, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, BarChart3, Check, ChevronLeft, ChevronRight, Flame, ListChecks, Plus, ShieldCheck, Target, Trophy } from "lucide-react";
 import { AreaTag, Card, EmptyState, ProgressBar, Ring, StatCard } from "../components/ui";
 import { useToggleHabit } from "../components/Celebrate";
-import { addDays, fmtLong, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
-import { AREAS, AREA_IDS, HABIT, PLAN_DAYS, PLAN_END, PLAN_START } from "../lib/defaults";
+import { addDays, diffDays, fmt, fmtLong, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
+import { AREAS, AREA_IDS, HABIT, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
+import { weeklyCompletion } from "../lib/insights";
 import {
   avgCompletion,
   countDone,
@@ -102,10 +103,8 @@ export default function Dashboard() {
       </div>
 
       <div className="grid-2">
-        <Card title="Daily completion" subtitle="Last 14 days">
-          <CompletionChart />
-        </Card>
-        <Card title="90-day heatmap" subtitle="Click a day to edit it">
+        <CompletionCard />
+        <Card title="90-day heatmap" subtitle="Green = Strong Day (≥7/8). Click a day to edit it.">
           <Heatmap onPick={setPicked} />
         </Card>
       </div>
@@ -272,17 +271,82 @@ function ThisWeek() {
   );
 }
 
-function CompletionChart() {
+function CompletionCard() {
+  const [view, setView] = useState<"weekly" | "daily">("weekly");
+  return (
+    <Card
+      title="Habit completion"
+      subtitle={view === "weekly" ? "Average daily completion per week" : "Last 14 days"}
+      action={
+        <div className="segmented" role="group" aria-label="Chart range">
+          {(["weekly", "daily"] as const).map((v) => (
+            <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === "weekly" ? "Weekly" : "Daily"}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {view === "weekly" ? <WeeklyChart /> : <DailyChart />}
+    </Card>
+  );
+}
+
+const tooltipStyle = (chart: ReturnType<typeof useTheme>["chart"]) => ({
+  contentStyle: {
+    background: chart.tooltipBg,
+    border: `1px solid ${chart.tooltipBorder}`,
+    borderRadius: 12,
+    color: chart.tooltipText,
+    boxShadow: "0 8px 24px -12px rgba(0,0,0,.35)",
+  },
+  labelStyle: { color: chart.tooltipText, fontWeight: 600 },
+});
+
+const notStartedState = (
+  <EmptyState icon={<BarChart3 size={20} />} title="Chart starts with the plan" text={`Your completion will appear here from ${fmtLong(PLAN_START)}.`} />
+);
+
+function WeeklyChart() {
+  const { data, today } = useStore();
+  const { chart } = useTheme();
+  const current = weekStart(today);
+  const rows = weeklyCompletion(data, today).map((w) => ({ ...w, value: Math.round((w.pct ?? 0) * 100) }));
+  if (!rows.length) return notStartedState;
+  return (
+    <div className="chart">
+      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
+        <BarChart data={rows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={chart.grid} />
+          <XAxis dataKey="label" tick={{ fill: chart.axis, fontSize: 11 }} tickLine={false} axisLine={false} />
+          <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: chart.axis, fontSize: 11 }} tickLine={false} axisLine={false} unit="%" />
+          <ReferenceLine y={87.5} stroke={chart.barToday} strokeDasharray="4 4" strokeOpacity={0.6} />
+          <Tooltip
+            cursor={{ fill: chart.cursor }}
+            {...tooltipStyle(chart)}
+            labelFormatter={(_, p) => (p?.[0] ? `${p[0].payload.label} · ${p[0].payload.range}` : "")}
+            formatter={(v, _n, p) => [`${v}% · ${p.payload.strongDays}/${p.payload.trackedDays} strong days`, "Completion"]}
+          />
+          <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={36} animationDuration={600}>
+            {rows.map((r) => (
+              <Cell key={r.monday} fill={r.monday === current ? chart.barToday : r.value >= 87.5 ? chart.barStrong : chart.barBase} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+      <p className="chart-note">Dashed line = Strong Day level (87.5%)</p>
+    </div>
+  );
+}
+
+function DailyChart() {
   const { data, today } = useStore();
   const { chart } = useTheme();
   const end = minKey(today, PLAN_END);
   const start = maxKey(PLAN_START, addDays(end, -13));
   const rows =
     end < PLAN_START ? [] : range(start, end).map((k) => ({ key: k, label: fmtShort(k), pct: Math.round(dayStats(data, k).pct * 100) }));
-  if (!rows.length)
-    return (
-      <EmptyState icon={<BarChart3 size={20} />} title="Chart starts with the plan" text={`Your daily completion will appear here from ${fmtLong(PLAN_START)}.`} />
-    );
+  if (!rows.length) return notStartedState;
   return (
     <div className="chart">
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
@@ -290,12 +354,7 @@ function CompletionChart() {
           <CartesianGrid vertical={false} stroke={chart.grid} />
           <XAxis dataKey="label" tick={{ fill: chart.axis, fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
           <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: chart.axis, fontSize: 11 }} tickLine={false} axisLine={false} unit="%" />
-          <Tooltip
-            cursor={{ fill: chart.cursor }}
-            contentStyle={{ background: chart.tooltipBg, border: `1px solid ${chart.tooltipBorder}`, borderRadius: 12, color: chart.tooltipText, boxShadow: "0 8px 24px -12px rgba(0,0,0,.35)" }}
-            labelStyle={{ color: chart.tooltipText, fontWeight: 600 }}
-            formatter={(v) => [`${v}%`, "Completion"]}
-          />
+          <Tooltip cursor={{ fill: chart.cursor }} {...tooltipStyle(chart)} formatter={(v) => [`${v}%`, "Completion"]} />
           <Bar dataKey="pct" radius={[6, 6, 0, 0]} maxBarSize={28} animationDuration={600}>
             {rows.map((r) => (
               <Cell key={r.key} fill={r.key === today ? chart.barToday : r.pct >= 87.5 ? chart.barStrong : chart.barBase} />
@@ -307,43 +366,86 @@ function CompletionChart() {
   );
 }
 
-const heatLevel = (pct: number) => (pct >= 1 ? 4 : pct >= 0.75 ? 3 : pct >= 0.5 ? 2 : pct > 0 ? 1 : 0);
-const LEGEND = ["0%", "<50%", "50%+", "75%+", "100%"];
+type HeatKind = "future" | "empty" | "partial-1" | "partial-2" | "partial-3" | "strong" | "perfect" | "rest";
 
+function heatKind(data: AppData, k: DateKey, today: DateKey): HeatKind {
+  if (k > today) return "future";
+  const s = dayStats(data, k);
+  if (!s.total) return "rest";
+  if (s.done === s.total) return "perfect";
+  if (isStrong(data, k)) return "strong";
+  if (s.pct >= 0.5) return "partial-3";
+  if (s.pct >= 0.25) return "partial-2";
+  if (s.pct > 0) return "partial-1";
+  return "empty";
+}
+
+const HEAT_LEGEND: { kind: HeatKind; label: string }[] = [
+  { kind: "empty", label: "Missed" },
+  { kind: "partial-2", label: "Partial" },
+  { kind: "strong", label: "Strong" },
+  { kind: "perfect", label: "Perfect" },
+];
+
+/** GitHub-style grid: one column per Monday-start week, one row per weekday. */
 function Heatmap({ onPick }: { onPick: (k: DateKey) => void }) {
   const { data, today } = useStore();
-  const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(PLAN_START, i));
+  const first = weekStart(PLAN_START);
+  const weeks: DateKey[] = [];
+  for (let m = first; m <= PLAN_END; m = addDays(m, 7)) weeks.push(m);
+  const monthLabels = weeks.map((m, i) => {
+    const firstInPlan = range(m, addDays(m, 6)).find((k) => k >= PLAN_START && k <= PLAN_END)!;
+    const prev = i ? range(weeks[i - 1], addDays(weeks[i - 1], 6)).find((k) => k >= PLAN_START) : null;
+    return !prev || prev.slice(0, 7) !== firstInPlan.slice(0, 7) ? fmt(firstInPlan, { month: "short" }) : "";
+  });
+  const strongCount = range(PLAN_START, minKey(today, PLAN_END)).filter((k) => isStrong(data, k)).length;
+
   return (
-    <div>
-      <div className="heatmap">
-        {days.map((k, i) => {
-          const future = k > today;
-          const s = dayStats(data, k);
-          const label = `Day ${i + 1}, ${fmtShort(k)}${future ? ", upcoming" : `: ${Math.round(s.pct * 100)}% done`}`;
-          return (
-            <button
-              key={k}
-              className={`heat ${future ? "future" : ""} ${k === today ? "today" : ""}`}
-              style={future ? undefined : { background: `var(--heat-${heatLevel(s.pct)})` }}
-              title={label}
-              aria-label={label}
-              disabled={future}
-              onClick={() => onPick(k)}
-            />
-          );
-        })}
+    <div className="gh-heat-wrap">
+      <div className="gh-heat" style={{ ["--weeks" as string]: weeks.length }}>
+        <span />
+        {monthLabels.map((l, i) => (
+          <span key={i} className="gh-month">{l}</span>
+        ))}
+        {[0, 1, 2, 3, 4, 5, 6].map((row) => (
+          <Fragment key={row}>
+            <span className="gh-wd">{row % 2 === 0 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"][row] : ""}</span>
+            {weeks.map((m) => {
+              const k = addDays(m, row);
+              if (k < PLAN_START || k > PLAN_END) return <span key={k} className="gh-cell out" aria-hidden="true" />;
+              const kind = heatKind(data, k, today);
+              const dayNo = diffDays(PLAN_START, k) + 1;
+              const s = dayStats(data, k);
+              const label = `Day ${dayNo}, ${fmt(k, { weekday: "short", month: "short", day: "numeric" })}: ${
+                kind === "future" ? "upcoming" : `${s.done}/${s.total} done${kind === "strong" || kind === "perfect" ? ", Strong Day" : ""}`
+              }`;
+              return (
+                <button
+                  key={k}
+                  className={`gh-cell ${kind} ${k === today ? "today" : ""}`}
+                  title={label}
+                  aria-label={label}
+                  disabled={kind === "future"}
+                  onClick={() => onPick(k)}
+                />
+              );
+            })}
+          </Fragment>
+        ))}
       </div>
       <div className="legend">
-        <span className="small muted">Less</span>
-        {LEGEND.map((l, i) => (
-          <span key={l} className="legend-item" title={l}>
-            <span className="heat-swatch" style={{ background: `var(--heat-${i})` }} />
-            <span className="small muted">{l}</span>
+        {HEAT_LEGEND.map((l) => (
+          <span key={l.kind} className="legend-item">
+            <span className={`gh-cell swatch-cell ${l.kind}`} />
+            <span className="small muted">{l.label}</span>
           </span>
         ))}
         <span className="legend-item">
-          <span className="heat-swatch today-swatch" />
+          <span className="gh-cell swatch-cell today" />
           <span className="small muted">Today</span>
+        </span>
+        <span className="small muted push-right num">
+          {strongCount} strong day{strongCount === 1 ? "" : "s"}
         </span>
       </div>
     </div>

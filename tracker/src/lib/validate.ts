@@ -47,7 +47,9 @@ export function validateData(raw: unknown): Result {
       !isNum(r.deepWorkHours) ||
       !isStr(r.wentWell) ||
       !isStr(r.didntWork) ||
-      !isStr(r.nextFocus)
+      !isStr(r.nextFocus) ||
+      (r.notes !== undefined && !isStr(r.notes)) ||
+      (r.plan !== undefined && !isStr(r.plan))
     )
       return fail(`Invalid weekly review for ${k}.`);
   }
