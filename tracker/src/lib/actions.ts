@@ -1,5 +1,5 @@
 import { addDays, type DateKey } from "./dates";
-import { BODY_GOAL, defaultData, emptyReview, uid, type AppData, type BodyLog, type Goal, type Habit, type Todo, type WeeklyReview } from "./defaults";
+import { BODY_GOAL, defaultData, emptyReview, uid, type AppData, type BodyLog, type Goal, type Habit, type Milestone, type Todo, type WeeklyReview } from "./defaults";
 
 export function toggleCheck(d: AppData, habitId: string, day: DateKey): AppData {
   const cur = d.checks[day] ?? [];
@@ -93,6 +93,29 @@ export const toggleTodo = (d: AppData, id: string): AppData => ({
 });
 
 export const deleteTodo = (d: AppData, id: string): AppData => ({ ...d, todos: (d.todos ?? []).filter((t) => t.id !== id) });
+
+export const updateTodo = (d: AppData, id: string, patch: Partial<Pick<Todo, "title" | "date" | "priority">>): AppData => ({
+  ...d,
+  todos: (d.todos ?? []).map((t) => (t.id === id ? { ...t, ...patch } : t)),
+});
+
+/* ---------- Monthly milestones ---------- */
+
+export const toggleMilestone = (d: AppData, id: string): AppData => ({
+  ...d,
+  milestones: d.milestones.map((m) => (m.id === id ? { ...m, done: !m.done } : m)),
+});
+
+export function addMilestone(d: AppData, month: 1 | 2 | 3, text: string): AppData {
+  return { ...d, milestones: [...d.milestones, { id: uid(), month, text, done: false }] };
+}
+
+export const updateMilestone = (d: AppData, id: string, patch: Partial<Pick<Milestone, "text" | "month" | "done">>): AppData => ({
+  ...d,
+  milestones: d.milestones.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+});
+
+export const deleteMilestone = (d: AppData, id: string): AppData => ({ ...d, milestones: d.milestones.filter((m) => m.id !== id) });
 
 /* ---------- Goal categories ---------- */
 

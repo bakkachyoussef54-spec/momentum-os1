@@ -27,7 +27,7 @@ import { HabitIcon } from "../lib/icons";
 import { setStartDate } from "../lib/actions";
 import { addDays, diffDays, fmt, fmtLong, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
 import { AREAS, HABIT, MONTHS, PLAN_DAYS, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
-import { weeklyCompletion } from "../lib/insights";
+import { avgProgress, dayProgress, weeklyProgress } from "../lib/progress";
 import { allCategories, categoryColor, goalCategory } from "../lib/categories";
 import {
   avgCompletion,
@@ -125,7 +125,7 @@ function DashTodos() {
     <Card
       className="dash-todo"
       title="To-Do"
-      subtitle={`${now.filter((t) => !t.done).length} due today · ${open} open · not counted as habits`}
+      subtitle={`${now.filter((t) => !t.done).length} due today · ${open} open · counts toward today's productivity`}
       action={<a className="link" href="#/todo">View all</a>}
     >
       <TodoAddForm compact />
@@ -158,8 +158,8 @@ function Hero() {
   const day = planDay(today);
   const month = monthFor(day);
   const daysLeft = today < PLAN_START ? PLAN_DAYS : Math.max(0, diffDays(today, PLAN_END));
-  const last14 = range(addDays(today, -13), today).filter((k) => k < today || dayStats(data, k).done > 0);
-  const avg = avgCompletion(data, last14);
+  const last14 = range(addDays(today, -13), today).filter((k) => k < today || dayProgress(data, k).done > 0);
+  const avg = avgProgress(data, last14);
 
   return (
     <section className="card hero" aria-label="Overview">
@@ -237,9 +237,9 @@ function TrendChart() {
 
   const end = minKey(maxKey(today, addDays(PLAN_START, WINDOW - 1)), PLAN_END);
   const start = maxKey(PLAN_START, addDays(end, -(WINDOW - 1)));
-  const pctOf = (k: DateKey) => Math.round(dayStats(data, k).pct * 100);
+  const pctOf = (k: DateKey) => Math.round(dayProgress(data, k).pct * 100);
   // An unfinished today with no check-ins would end the curve on a misleading 0%.
-  const counted = (k: DateKey) => k >= PLAN_START && k <= today && (k < today || dayStats(data, k).done > 0);
+  const counted = (k: DateKey) => k >= PLAN_START && k <= today && (k < today || dayProgress(data, k).done > 0);
   const rows: TrendRow[] = range(start, end).map((k) => {
     const p = addDays(k, -WINDOW);
     return { key: k, current: counted(k) ? pctOf(k) : null, previous: p >= PLAN_START && p < today ? pctOf(p) : null };
@@ -261,7 +261,7 @@ function TrendChart() {
   return (
     <div className="trend">
       <div className="trend-legend" aria-hidden="true">
-        <span><i className="trend-swatch cur" /> Daily completion</span>
+        <span><i className="trend-swatch cur" /> Daily completion · habits + to-dos</span>
         {hasPrevious && <span><i className="trend-swatch prev" /> Previous {WINDOW} days</span>}
       </div>
       <div className="trend-chart">
@@ -337,10 +337,10 @@ function TrendChart() {
 
 function Productivity({ date }: { date: DateKey }) {
   const { data, today } = useStore();
-  const s = dayStats(data, date);
+  const s = dayProgress(data, date);
   const left = s.total - s.done;
   const prev = addDays(date, -1);
-  const prevStats = dayStats(data, prev);
+  const prevStats = dayProgress(data, prev);
   const prevBad = prev >= PLAN_START && prevStats.total > 0 && prevStats.pct < 0.5;
   const strong = isStrong(data, date);
   const msg = !data.habits.length
@@ -361,7 +361,7 @@ function Productivity({ date }: { date: DateKey }) {
     <Card
       className={`dash-prod ${strong ? "is-strong" : ""}`}
       title="Productivity"
-      subtitle={date === today ? "Today" : fmtLong(date)}
+      subtitle={`${date === today ? "Today" : fmtLong(date)} · habits + to-dos`}
       action={strong ? <span className="pill pill-accent"><Trophy size={12} /> Strong day</span> : undefined}
     >
       <div className="prod-body">
@@ -380,6 +380,9 @@ function Productivity({ date }: { date: DateKey }) {
             <span className="muted">Total Tasks</span>
             <strong className="num">{s.total}</strong>
           </div>
+          <p className="prod-split muted small num">
+            {s.habits.done}/{s.habits.total} habits · {s.todos.done}/{s.todos.total} to-do{s.todos.total === 1 ? "" : "s"}
+          </p>
         </div>
       </div>
       <p className={`ring-msg ${left === 0 && s.total ? "good" : ""}`}>{msg}</p>
@@ -541,9 +544,9 @@ function WeeklyActivity() {
   const days = range(monday, addDays(monday, 6));
   const rows = days.map((k) => {
     const counted = k >= PLAN_START && k <= today && k <= PLAN_END;
-    return { key: k, full: 100, pct: counted ? Math.round(dayStats(data, k).pct * 100) : 0, counted };
+    return { key: k, full: 100, pct: counted ? Math.round(dayProgress(data, k).pct * 100) : 0, counted };
   });
-  const avg = avgCompletion(data, rows.filter((r) => r.counted).map((r) => r.key));
+  const avg = avgProgress(data, rows.filter((r) => r.counted).map((r) => r.key));
 
   const review = data.reviews[monday];
   const target = outreachTarget(monday);
@@ -557,7 +560,7 @@ function WeeklyActivity() {
     <Card
       className="dash-activity"
       title="Weekly Activity"
-      subtitle={`${fmtShort(monday)} – ${fmtShort(addDays(monday, 6))} · ${fmtPct(avg)} average`}
+      subtitle={`${fmtShort(monday)} – ${fmtShort(addDays(monday, 6))} · ${fmtPct(avg)} avg · habits + to-dos`}
       action={<a className="link" href="#/review">Update</a>}
     >
       <div className="chart chart-short">
@@ -782,7 +785,7 @@ function CompletionCard() {
     <Card
       className="dash-completion"
       title="Habit completion"
-      subtitle={view === "weekly" ? "Average daily completion per week" : "Last 14 days"}
+      subtitle={view === "weekly" ? "Habits + to-dos, average per week" : "Habits + to-dos, last 14 days"}
       action={
         <div className="segmented" role="group" aria-label="Chart range">
           {(["weekly", "daily"] as const).map((v) => (
@@ -817,7 +820,7 @@ function WeeklyChart() {
   const { data, today } = useStore();
   const { chart } = useTheme();
   const current = weekStart(today);
-  const rows = weeklyCompletion(data, today).map((w) => ({ ...w, value: Math.round((w.pct ?? 0) * 100) }));
+  const rows = weeklyProgress(data, today).map((w) => ({ ...w, value: Math.round((w.pct ?? 0) * 100) }));
   if (!rows.length) return notStartedState;
   return (
     <div className="chart">
@@ -851,7 +854,7 @@ function DailyChart() {
   const end = minKey(today, PLAN_END);
   const start = maxKey(PLAN_START, addDays(end, -13));
   const rows =
-    end < PLAN_START ? [] : range(start, end).map((k) => ({ key: k, label: fmtShort(k), pct: Math.round(dayStats(data, k).pct * 100) }));
+    end < PLAN_START ? [] : range(start, end).map((k) => ({ key: k, label: fmtShort(k), pct: Math.round(dayProgress(data, k).pct * 100) }));
   if (!rows.length) return notStartedState;
   return (
     <div className="chart">

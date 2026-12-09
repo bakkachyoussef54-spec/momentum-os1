@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { CalendarDays, Check, Plus, Trash2 } from "lucide-react";
-import { addDays, fmt, type DateKey } from "../lib/dates";
+import { CalendarDays, Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ConfirmDialog, Modal } from "./ui";
+import { useNotify } from "./Celebrate";
+import { addDays, fmt, isDateKey, type DateKey } from "../lib/dates";
 import type { Priority, Todo } from "../lib/defaults";
-import { addTodo, deleteTodo, toggleTodo } from "../lib/actions";
+import { addTodo, deleteTodo, toggleTodo, updateTodo } from "../lib/actions";
 import { useStore } from "../lib/store";
 
 export const PRIORITIES: { id: Priority; label: string }[] = [
@@ -33,6 +35,9 @@ export function dueLabel(date: DateKey | null, today: DateKey): { text: string; 
 
 export function TodoItem({ todo, compact }: { todo: Todo; compact?: boolean }) {
   const { update, today } = useStore();
+  const notify = useNotify();
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const due = dueLabel(todo.date, today);
   const overdue = !todo.done && due.tone === "overdue";
   return (
@@ -57,10 +62,92 @@ export function TodoItem({ todo, compact }: { todo: Todo; compact?: boolean }) {
           )}
         </span>
       </span>
-      <button className="icon-btn danger-hover" aria-label={`Delete task: ${todo.title}`} onClick={() => update((d) => deleteTodo(d, todo.id))}>
-        <Trash2 size={15} />
-      </button>
+      <span className="todo-actions">
+        <button className="icon-btn" aria-label={`Edit task: ${todo.title}`} title="Edit" onClick={() => setEditing(true)}>
+          <Pencil size={15} />
+        </button>
+        <button className="icon-btn todo-delete" aria-label={`Delete task: ${todo.title}`} title="Delete" onClick={() => setDeleting(true)}>
+          <X size={16} strokeWidth={2.5} />
+        </button>
+      </span>
+      {editing && (
+        <TodoEditModal
+          todo={todo}
+          onClose={() => setEditing(false)}
+          onSave={(patch) => {
+            update((d) => updateTodo(d, todo.id, patch));
+            setEditing(false);
+            notify("Task updated", patch.title);
+          }}
+          onDelete={() => {
+            setEditing(false);
+            setDeleting(true);
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete task?"
+          message={`"${todo.title}" will be removed. This can't be undone.`}
+          confirmLabel="Delete task"
+          danger
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            update((d) => deleteTodo(d, todo.id));
+            setDeleting(false);
+            notify("Task deleted", todo.title);
+          }}
+        />
+      )}
     </li>
+  );
+}
+
+function TodoEditModal({ todo, onClose, onSave, onDelete }: {
+  todo: Todo;
+  onClose: () => void;
+  onSave: (patch: { title: string; date: DateKey | null; priority: Priority }) => void;
+  onDelete: () => void;
+}) {
+  const [title, setTitle] = useState(todo.title);
+  const [date, setDate] = useState<string>(todo.date ?? "");
+  const [priority, setPriority] = useState<Priority>(todo.priority);
+  const valid = title.trim().length > 0 && (date === "" || isDateKey(date));
+  const save = () => valid && onSave({ title: title.trim(), date: date || null, priority });
+  return (
+    <Modal
+      title="Edit task"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-ghost-danger push-left" onClick={onDelete}>
+            <Trash2 size={15} /> Delete
+          </button>
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={!valid} onClick={save}>Save changes</button>
+        </>
+      }
+    >
+      <form className="form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <label className="field">
+          <span>Title</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+        </label>
+        <div className="form-2">
+          <label className="field">
+            <span>Priority</span>
+            <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+              {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Due date <small className="muted">(optional)</small></span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        </div>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
   );
 }
 

@@ -988,3 +988,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #818cf8
 @media (prefers-reduced-motion: reduce) {
   .btn-start { animation: none; }
 }
+
+/* ================= Milestone + to-do controls ================= */
+.milestone-row { display: flex; align-items: flex-start; gap: 4px; border-radius: 10px; transition: background 0.15s; }
+.milestone-row:hover { background: var(--panel-hover); }
+.milestone-row .milestone { flex: 1; min-width: 0; }
+.milestone-row .milestone:hover { background: transparent; }
+.milestone-actions { display: flex; gap: 0; flex-shrink: 0; padding-top: 2px; }
+.milestone-actions .icon-btn { width: 30px; height: 30px; color: var(--faint); }
+.milestone-row:hover .milestone-actions .icon-btn { color: var(--muted); }
+.milestone-add { display: flex; gap: 8px; margin-top: var(--s-1); animation: row-in 0.2s var(--ease); }
+.milestone-add input { height: 36px; }
+.icon-btn.bordered.on { color: #fff; background: var(--grad); border-color: transparent; }
+
+.todo-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.todo-delete {
+  color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);
+}
+.todo-delete:hover:not(:disabled) { color: #fff; background: #ef4444; border-color: #ef4444; }
+[data-theme="light"] .todo-delete { color: #dc2626; }
+[data-theme="light"] .todo-delete:hover:not(:disabled) { color: #fff; }
+
+.prod-split { grid-column: 1 / -1; margin-top: -2px; }
+
+@media (max-width: 760px) {
+  .milestone-actions .icon-btn { width: 34px; height: 34px; color: var(--muted); }
+}

@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from "react";
-import { Check, Minus, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { Minus, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { Card, ConfirmDialog, EmptyState, Modal, ProgressBar } from "../components/ui";
 import { useNotify } from "../components/Celebrate";
+import { MilestoneCard } from "../components/Milestones";
 import { MONTHS, uid, type Goal } from "../lib/defaults";
 import { goalProgress, monthFor, planDay } from "../lib/stats";
 import { addCategory, deleteGoal, setGoalValue, upsertGoal } from "../lib/actions";
@@ -103,42 +104,9 @@ export default function Goals({ openNew }: { openNew?: boolean }) {
       </div>
 
       <aside className="stack">
-        {MONTHS.map((m) => {
-          const items = data.milestones.filter((x) => x.month === m.n);
-          const done = items.filter((x) => x.done).length;
-          return (
-            <Card
-              key={m.n}
-              className={m.n === currentMonth ? "month-current" : ""}
-              title={
-                <span className="month-title">
-                  Month {m.n}
-                  {m.n === currentMonth && <span className="pill pill-accent">Now</span>}
-                </span>
-              }
-              subtitle={`${m.theme} · days ${m.from}–${m.to}`}
-              action={<span className="pill num">{done}/{items.length} done</span>}
-            >
-              <ProgressBar value={items.length ? done / items.length : 0} thin label={`Month ${m.n} milestones`} />
-              <ul className="milestones">
-                {!items.length && <li className="muted small">No milestones for this month.</li>}
-                {items.map((x) => (
-                  <li key={x.id}>
-                    <button
-                      className={`milestone ${x.done ? "done" : ""}`}
-                      role="checkbox"
-                      aria-checked={x.done}
-                      onClick={() => update((d) => ({ ...d, milestones: d.milestones.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) }))}
-                    >
-                      <span className="checkbox small-box" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
-                      <span>{x.text}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          );
-        })}
+        {MONTHS.map((m) => (
+          <MilestoneCard key={m.n} month={m} current={m.n === currentMonth} />
+        ))}
       </aside>
 
       {editing && (
