@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SvgDefs from "./components/SvgDefs";
 import { MobileTopBar, NAV, PlanHeader, Sidebar, TabBar, type Page } from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import Habits from "./pages/Habits";
@@ -36,6 +37,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <SvgDefs />
       <Sidebar page={page} />
       <main className="main">
         <MobileTopBar />

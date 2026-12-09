@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Moon, Sun, X } from "lucide-react";
 import { AREAS, type AreaId } from "../lib/defaults";
 import { useTheme } from "../lib/theme";
@@ -61,7 +61,16 @@ export function AreaTag({ area }: { area: AreaId }) {
   );
 }
 
-export function Ring({ value, size = 136, stroke = 12, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
+export function Ring({ value, size = 136, stroke = 12, from = "#3b82f6", to = "#8b5cf6", glow = "rgba(99,102,241,0.55)", children }: {
+  value: number;
+  size?: number;
+  stroke?: number;
+  from?: string;
+  to?: string;
+  glow?: string;
+  children?: ReactNode;
+}) {
+  const gid = useId();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));
@@ -69,9 +78,9 @@ export function Ring({ value, size = 136, stroke = 12, children }: { value: numb
     <div className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} aria-hidden="true">
         <defs>
-          <linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#4ade80" />
-            <stop offset="1" stopColor="#16a34a" />
+          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={from} />
+            <stop offset="1" stopColor={to} />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} className="ring-track" strokeWidth={stroke} fill="none" />
@@ -79,7 +88,7 @@ export function Ring({ value, size = 136, stroke = 12, children }: { value: numb
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke="url(#ring-g)"
+          stroke={`url(#${gid})`}
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
@@ -87,6 +96,7 @@ export function Ring({ value, size = 136, stroke = 12, children }: { value: numb
           strokeDashoffset={c * (1 - v)}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
           className="ring-value"
+          style={{ filter: v > 0 ? `drop-shadow(0 0 6px ${glow})` : undefined }}
         />
       </svg>
       <div className="ring-center">{children}</div>

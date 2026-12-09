@@ -49,7 +49,7 @@ export async function exportWeekPdf(d: AppData, monday: DateKey, today: DateKey)
   // Header band
   doc.setFillColor(...hex("#0b0d12"));
   doc.rect(0, 0, W, 34, "F");
-  doc.setFillColor(...hex("#22c55e"));
+  doc.setFillColor(...hex("#6366f1"));
   doc.roundedRect(M, 10, 12, 12, 3, 3, "F");
   doc.setDrawColor(255, 255, 255);
   doc.setLineWidth(1.1);

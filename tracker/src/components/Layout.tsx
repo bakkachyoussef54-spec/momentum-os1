@@ -3,7 +3,7 @@ import { diffDays } from "../lib/dates";
 import { MONTHS, PLAN_DAYS, PLAN_END, PLAN_START } from "../lib/defaults";
 import { monthFor, planDay } from "../lib/stats";
 import { useStore } from "../lib/store";
-import { Logo, LogoMark } from "./Logo";
+import { LogoMark } from "./Logo";
 import { ThemeToggle } from "./ui";
 
 export type Page = "dashboard" | "habits" | "stats" | "goals" | "review" | "body" | "settings";
@@ -21,32 +21,42 @@ export const NAV: { id: Page; label: string; short: string; icon: typeof LayoutD
 export function Sidebar({ page }: { page: Page }) {
   const { today } = useStore();
   const day = planDay(today);
+  const pct = Math.round((day / PLAN_DAYS) * 100);
   return (
     <aside className="sidebar">
-      <a href="#/dashboard" className="brand" aria-label="90-Day Tracker home">
-        <Logo />
+      <a href="#/dashboard" className="brand" aria-label="90-Day Tracker home" title="90-Day Tracker">
+        <LogoMark size={36} />
       </a>
       <nav aria-label="Main">
-        <p className="nav-section">Workspace</p>
         {NAV.map(({ id, label, icon: Icon }) => (
-          <a key={id} href={`#/${id}`} className={`nav-link ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
-            <Icon size={17} />
-            <span>{label}</span>
+          <a
+            key={id}
+            href={`#/${id}`}
+            className={`nav-link ${page === id ? "active" : ""}`}
+            aria-current={page === id ? "page" : undefined}
+            aria-label={label}
+            data-tip={label}
+          >
+            <Icon size={20} />
           </a>
         ))}
       </nav>
       <div className="sidebar-foot">
-        <div className="side-progress">
-          <div className="side-progress-top">
-            <span>Plan progress</span>
-            <span className="num">{Math.round((day / PLAN_DAYS) * 100)}%</span>
-          </div>
+        <div
+          className="side-progress"
+          role="progressbar"
+          aria-label={`Plan progress: day ${day} of ${PLAN_DAYS}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          data-tip={`Plan ${pct}% · Day ${day}/${PLAN_DAYS}`}
+        >
           <div className="side-progress-track">
-            <div style={{ width: `${(day / PLAN_DAYS) * 100}%` }} />
+            <div style={{ height: `${pct}%` }} />
           </div>
+          <span className="num">{pct}%</span>
         </div>
-        <ThemeToggle withLabel />
-        <p className="sidebar-note">Data stays in this browser.</p>
+        <ThemeToggle />
       </div>
     </aside>
   );
