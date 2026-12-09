@@ -1,8 +1,19 @@
-import type { DateKey } from "./dates";
+import { addDays, toKey, type DateKey } from "./dates";
 
-export const PLAN_START: DateKey = "2026-12-08";
-export const PLAN_END: DateKey = "2027-03-07";
 export const PLAN_DAYS = 90;
+
+/**
+ * Live plan window. The store calls setPlanStart() on every render with the saved start date,
+ * or with today while the plan hasn't started (so an unstarted plan always reads Day 1).
+ * ES module live bindings mean every importer sees the current values.
+ */
+export let PLAN_START: DateKey = toKey(new Date());
+export let PLAN_END: DateKey = addDays(PLAN_START, PLAN_DAYS - 1);
+export function setPlanStart(k: DateKey) {
+  if (k === PLAN_START) return;
+  PLAN_START = k;
+  PLAN_END = addDays(k, PLAN_DAYS - 1);
+}
 
 export const MONTHS = [
   { n: 1, from: 1, to: 30, theme: "Build the foundation" },
@@ -28,16 +39,36 @@ export interface Habit {
   area: AreaId;
   /** Scheduled weekdays, 0 = Sunday … 6 = Saturday */
   days: number[];
+  /** Icon key from lib/icons.tsx; optional so habits saved by older versions still load. */
+  icon?: string;
+  /** Free-text target such as "15 min" or "5 h". */
+  target?: string;
 }
 
 export interface Goal {
   id: string;
+  /** Legacy grouping; kept for compatibility. `category` is what the UI shows. */
   area: AreaId;
   name: string;
   start: number;
   current: number;
   target: number;
   unit: string;
+  /** Built-in category name, a user-created one, or "None". Missing on older data. */
+  category?: string;
+}
+
+export type Priority = "low" | "medium" | "high";
+
+export interface Todo {
+  id: string;
+  title: string;
+  /** Due date, or null for "no date". */
+  date: DateKey | null;
+  priority: Priority;
+  done: boolean;
+  /** Epoch ms, used for stable ordering. */
+  createdAt: number;
 }
 
 export interface Milestone {
@@ -79,6 +110,15 @@ export interface AppData {
   /** Monday date → review */
   reviews: Record<DateKey, WeeklyReview>;
   bodyLogs: BodyLog[];
+  /**
+   * Day 1 of the plan, or null until the user presses Start or checks in for the first time.
+   * Optional so older saves load; normalizeData() fills it in.
+   */
+  startDate?: DateKey | null;
+  /** To-do list; separate from habits and never counted in completion. */
+  todos?: Todo[];
+  /** User-created goal categories. */
+  categories?: string[];
 }
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -102,18 +142,19 @@ export const BODY_GOAL = {
 
 export function defaultData(): AppData {
   const habits: Habit[] = [
-    { id: HABIT.fajr, name: "Fajr in jama'a", area: "din", days: EVERY_DAY },
-    { id: HABIT.prayers, name: "5 prayers on time", area: "din", days: EVERY_DAY },
-    { id: "quran", name: "Quran (15 min)", area: "din", days: EVERY_DAY },
-    { id: HABIT.workout, name: "Calisthenics workout", area: "body", days: MON_SAT },
-    { id: "cold", name: "Cold shower", area: "discipline", days: EVERY_DAY },
-    { id: HABIT.deepWork, name: "Deep work (5h)", area: "skill", days: MON_SAT },
-    { id: "english", name: "English (60 min)", area: "english", days: EVERY_DAY },
-    { id: HABIT.clean, name: "Clean: no porn / scroll / cigarette", area: "discipline", days: EVERY_DAY },
+    { id: HABIT.fajr, name: "Fajr in jama'a", area: "din", days: EVERY_DAY, icon: "sunrise" },
+    { id: HABIT.prayers, name: "5 prayers on time", area: "din", days: EVERY_DAY, icon: "moon" },
+    { id: "quran", name: "Quran (15 min)", area: "din", days: EVERY_DAY, icon: "book", target: "15 min" },
+    { id: HABIT.workout, name: "Calisthenics workout", area: "body", days: MON_SAT, icon: "dumbbell" },
+    { id: "cold", name: "Cold shower", area: "discipline", days: EVERY_DAY, icon: "snowflake" },
+    { id: HABIT.deepWork, name: "Deep work (5h)", area: "skill", days: MON_SAT, icon: "brain", target: "5 h" },
+    { id: "english", name: "English (60 min)", area: "english", days: EVERY_DAY, icon: "languages", target: "60 min" },
+    { id: HABIT.clean, name: "Clean: no porn / scroll / cigarette", area: "discipline", days: EVERY_DAY, icon: "shield" },
   ];
-  const g = (id: string, area: AreaId, name: string, start: number, target: number, unit: string): Goal => ({
+  const g = (id: string, area: AreaId, category: string, name: string, start: number, target: number, unit: string): Goal => ({
     id,
     area,
+    category,
     name,
     start,
     current: start,
@@ -121,16 +162,16 @@ export function defaultData(): AppData {
     unit,
   });
   const goals: Goal[] = [
-    g("quran", "din", "Finish the Quran", 0, 30, "juz'"),
-    g(BODY_GOAL.pullups, "body", "Pull-ups in a row", 0, 15, "reps"),
-    g(BODY_GOAL.dips, "body", "Dips in a row", 0, 30, "reps"),
-    g(BODY_GOAL.pushups, "body", "Push-ups in a row", 0, 50, "reps"),
-    g(BODY_GOAL.weight, "body", "Body weight", 78, 81, "kg"),
-    g("efset", "english", "EF SET score (B2)", 0, 51, "pts"),
-    g("income", "money", "Income earned", 0, 1000, "$"),
-    g("clients", "money", "Paying clients", 0, 3, "clients"),
-    g("audits", "skill", "Portfolio audits", 0, 5, "audits"),
-    g("klaviyo", "skill", "Klaviyo certification", 0, 1, "cert"),
+    g("quran", "din", "Din", "Finish the Quran", 0, 30, "juz'"),
+    g(BODY_GOAL.pullups, "body", "Sport", "Pull-ups in a row", 0, 15, "reps"),
+    g(BODY_GOAL.dips, "body", "Sport", "Dips in a row", 0, 30, "reps"),
+    g(BODY_GOAL.pushups, "body", "Sport", "Push-ups in a row", 0, 50, "reps"),
+    g(BODY_GOAL.weight, "body", "Health", "Body weight", 78, 81, "kg"),
+    g("efset", "english", "English", "EF SET score (B2)", 0, 51, "pts"),
+    g("income", "money", "Money", "Income earned", 0, 1000, "$"),
+    g("clients", "money", "Money", "Paying clients", 0, 3, "clients"),
+    g("audits", "skill", "Skill", "Portfolio audits", 0, 5, "audits"),
+    g("klaviyo", "skill", "Skill", "Klaviyo certification", 0, 1, "cert"),
   ];
   const ms = (month: 1 | 2 | 3, texts: string[]): Milestone[] =>
     texts.map((text, i) => ({ id: `m${month}-${i + 1}`, month, text, done: false }));
@@ -158,7 +199,18 @@ export function defaultData(): AppData {
       "Re-test EF SET and body max reps",
     ]),
   ];
-  return { version: DATA_VERSION, habits, goals, milestones, checks: {}, reviews: {}, bodyLogs: [] };
+  return {
+    version: DATA_VERSION,
+    habits,
+    goals,
+    milestones,
+    checks: {},
+    reviews: {},
+    bodyLogs: [],
+    startDate: null,
+    todos: [],
+    categories: [],
+  };
 }
 
 export const emptyReview = (): WeeklyReview => ({

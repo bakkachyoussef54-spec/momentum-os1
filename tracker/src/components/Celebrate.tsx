@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Sparkles, Trophy } from "lucide-react";
+import { CheckCircle2, Sparkles, Trophy } from "lucide-react";
 import type { DateKey } from "../lib/dates";
 import { dayStats, isStrong } from "../lib/stats";
 import { toggleCheck } from "../lib/actions";
 import { useStore } from "../lib/store";
 
-type Burst = { id: number; title: string; body: string; confetti: boolean };
+type Burst = { id: number; title: string; body: string; confetti: boolean; success?: boolean };
 
 const Ctx = createContext<((b: Omit<Burst, "id">) => void) | null>(null);
 
@@ -36,10 +36,10 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
       <div className="toast-region" role="status" aria-live="polite">
         {burst && (
           <div className="toast" key={burst.id}>
-            <span className="toast-icon">{burst.confetti ? <Trophy size={18} /> : <Sparkles size={18} />}</span>
+            <span className="toast-icon">{burst.confetti ? <Trophy size={18} /> : burst.success ? <CheckCircle2 size={18} /> : <Sparkles size={18} />}</span>
             <div>
               <p className="toast-title">{burst.title}</p>
-              <p className="toast-body">{burst.body}</p>
+              {burst.body && <p className="toast-body">{burst.body}</p>}
             </div>
           </div>
         )}
@@ -60,12 +60,15 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
 
 /** Toggles a habit and celebrates when the day crosses into Strong or Perfect. */
 export function useToggleHabit() {
-  const { data, update } = useStore();
+  const { data, update, today } = useStore();
   const celebrate = useContext(Ctx);
   return useCallback(
     (habitId: string, day: DateKey) => {
+      // Past days are read-only once they end; future days can't be checked yet.
+      if (day !== today) return;
       const next = toggleCheck(data, habitId, day);
-      update((d) => toggleCheck(d, habitId, day));
+      // The first check-in starts the plan if the user never pressed Start.
+      update((d) => ({ ...toggleCheck(d, habitId, day), startDate: d.startDate ?? today }));
       if (!celebrate) return;
       const s = dayStats(next, day);
       if (!isStrong(data, day) && isStrong(next, day)) {
@@ -78,6 +81,12 @@ export function useToggleHabit() {
         celebrate({ title: "Perfect day", body: `All ${s.total} habits done.`, confetti: false });
       }
     },
-    [data, update, celebrate],
+    [data, update, celebrate, today],
   );
+}
+
+/** Shows a short confirmation toast (no confetti). */
+export function useNotify() {
+  const celebrate = useContext(Ctx);
+  return useCallback((title: string, body = "") => celebrate?.({ title, body, confetti: false, success: true }), [celebrate]);
 }

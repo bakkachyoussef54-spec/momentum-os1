@@ -1,4 +1,6 @@
-import { BarChart3, CalendarCheck, Dumbbell, LayoutDashboard, NotebookPen, Settings, Target } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Archive, BarChart3, CalendarCheck, Dumbbell, LayoutDashboard, ListTodo, MoreHorizontal, NotebookPen, Rocket, Settings, Target } from "lucide-react";
+import { setStartDate } from "../lib/actions";
 import { diffDays } from "../lib/dates";
 import { MONTHS, PLAN_DAYS, PLAN_END, PLAN_START } from "../lib/defaults";
 import { monthFor, planDay } from "../lib/stats";
@@ -6,17 +8,22 @@ import { useStore } from "../lib/store";
 import { LogoMark } from "./Logo";
 import { ThemeToggle } from "./ui";
 
-export type Page = "dashboard" | "habits" | "stats" | "goals" | "review" | "body" | "settings";
+export type Page = "dashboard" | "habits" | "todo" | "history" | "stats" | "goals" | "review" | "body" | "settings";
 
 export const NAV: { id: Page; label: string; short: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", short: "Today", icon: LayoutDashboard },
   { id: "habits", label: "Habits", short: "Habits", icon: CalendarCheck },
+  { id: "todo", label: "To-Do", short: "To-Do", icon: ListTodo },
+  { id: "history", label: "History", short: "History", icon: Archive },
   { id: "stats", label: "Stats", short: "Stats", icon: BarChart3 },
   { id: "goals", label: "Goals", short: "Goals", icon: Target },
   { id: "review", label: "Weekly review", short: "Review", icon: NotebookPen },
   { id: "body", label: "Body", short: "Body", icon: Dumbbell },
   { id: "settings", label: "Settings", short: "Settings", icon: Settings },
 ];
+
+/** Pages that get their own tab on phones; the rest live behind "More". */
+const PRIMARY: Page[] = ["dashboard", "habits", "todo", "history"];
 
 export function Sidebar({ page }: { page: Page }) {
   const { today } = useStore();
@@ -63,15 +70,48 @@ export function Sidebar({ page }: { page: Page }) {
 }
 
 export function TabBar({ page }: { page: Page }) {
+  const [more, setMore] = useState(false);
+  const extra = NAV.filter((n) => !PRIMARY.includes(n.id));
+  const inMore = extra.some((n) => n.id === page);
+  useEffect(() => setMore(false), [page]);
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [more]);
+
   return (
-    <nav className="tabbar" aria-label="Main">
-      {NAV.map(({ id, short, icon: Icon }) => (
-        <a key={id} href={`#/${id}`} className={`tab ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
-          <span className="tab-icon"><Icon size={20} /></span>
-          <span>{short}</span>
-        </a>
-      ))}
-    </nav>
+    <>
+      {more && <div className="more-backdrop" onClick={() => setMore(false)} aria-hidden="true" />}
+      {more && (
+        <div className="more-sheet" id="more-menu" role="menu" aria-label="More pages">
+          {extra.map(({ id, label, icon: Icon }) => (
+            <a key={id} role="menuitem" href={`#/${id}`} className={`more-item ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
+              <span className="tab-icon"><Icon size={20} /></span>
+              <span>{label}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      <nav className="tabbar" aria-label="Main">
+        {NAV.filter((n) => PRIMARY.includes(n.id)).map(({ id, short, icon: Icon }) => (
+          <a key={id} href={`#/${id}`} className={`tab ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
+            <span className="tab-icon"><Icon size={20} /></span>
+            <span>{short}</span>
+          </a>
+        ))}
+        <button
+          className={`tab ${inMore || more ? "active" : ""}`}
+          aria-expanded={more}
+          aria-controls="more-menu"
+          onClick={() => setMore((m) => !m)}
+        >
+          <span className="tab-icon"><MoreHorizontal size={20} /></span>
+          <span>{inMore ? NAV.find((n) => n.id === page)!.short : "More"}</span>
+        </button>
+      </nav>
+    </>
   );
 }
 
@@ -88,17 +128,19 @@ export function MobileTopBar() {
 }
 
 export function PlanHeader({ title }: { title: string }) {
-  const { today } = useStore();
+  const { today, started, update } = useStore();
   const day = planDay(today);
   const month = monthFor(day);
   const beforeStart = today < PLAN_START;
   const afterEnd = today > PLAN_END;
   const daysLeft = beforeStart ? PLAN_DAYS : Math.max(0, diffDays(today, PLAN_END));
-  const status = beforeStart
-    ? `Starts in ${diffDays(today, PLAN_START)} days`
-    : afterEnd
-      ? "Plan complete"
-      : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
+  const status = !started
+    ? "Not started"
+    : beforeStart
+      ? `Starts in ${diffDays(today, PLAN_START)} day${diffDays(today, PLAN_START) === 1 ? "" : "s"}`
+      : afterEnd
+        ? "Plan complete"
+        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
 
   return (
     <header className="plan-header">
@@ -114,7 +156,13 @@ export function PlanHeader({ title }: { title: string }) {
             Day <strong className="num">{day}</strong>
             <span className="muted"> / {PLAN_DAYS}</span>
           </span>
-          <span className="pill">{status}</span>
+          {started ? (
+            <span className="pill">{status}</span>
+          ) : (
+            <button className="btn btn-primary btn-start" onClick={() => update((d) => setStartDate(d, today))}>
+              <Rocket size={15} /> Start my 90 days
+            </button>
+          )}
         </div>
       </div>
 

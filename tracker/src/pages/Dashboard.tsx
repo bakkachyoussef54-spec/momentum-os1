@@ -21,8 +21,9 @@ import {
 import { AreaTag, Card, EmptyState, ProgressBar, Ring } from "../components/ui";
 import { useToggleHabit } from "../components/Celebrate";
 import { addDays, diffDays, fmt, fmtLong, fmtShort, maxKey, minKey, range, weekStart, type DateKey } from "../lib/dates";
-import { AREAS, AREA_IDS, HABIT, MONTHS, PLAN_DAYS, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
+import { AREAS, HABIT, MONTHS, PLAN_DAYS, PLAN_END, PLAN_START, type AppData } from "../lib/defaults";
 import { weeklyCompletion } from "../lib/insights";
+import { allCategories, categoryColor, goalCategory } from "../lib/categories";
 import {
   avgCompletion,
   countDone,
@@ -574,27 +575,31 @@ function Status() {
 
 function GoalsGlance() {
   const { data } = useStore();
+  const order = allCategories(data);
+  const rank = (cat: string) => (order.indexOf(cat) < 0 ? order.length : order.indexOf(cat));
+  const goals = [...data.goals].sort((a, b) => rank(goalCategory(a)) - rank(goalCategory(b)));
+  const cats = new Set(data.goals.map(goalCategory)).size;
   return (
     <Card
       className="dash-goals"
       title="Goals at a glance"
-      subtitle={`${data.goals.length} goal${data.goals.length === 1 ? "" : "s"} across ${new Set(data.goals.map((g) => g.area)).size} areas`}
+      subtitle={`${data.goals.length} goal${data.goals.length === 1 ? "" : "s"} across ${cats} categor${cats === 1 ? "y" : "ies"}`}
       action={data.goals.length > 0 && <a className="link" href="#/goals">Open goals</a>}
     >
       {data.goals.length ? (
         <div className="goal-glance">
-          {AREA_IDS.flatMap((a) => data.goals.filter((g) => g.area === a)).map((g) => (
+          {goals.map((g) => (
             <div key={g.id} className="glance-row">
               <div className="glance-top">
                 <span className="glance-name">
-                  <span className="swatch" style={{ background: AREAS[g.area].color }} />
+                  <span className="swatch" style={{ background: categoryColor(goalCategory(g)) }} title={goalCategory(g)} />
                   {g.name}
                 </span>
                 <span className="muted num">
                   {g.current} / {g.target} {g.unit}
                 </span>
               </div>
-              <ProgressBar value={goalProgress(g.start, g.current, g.target)} color={AREAS[g.area].color} label={g.name} thin />
+              <ProgressBar value={goalProgress(g.start, g.current, g.target)} color={categoryColor(goalCategory(g))} label={g.name} thin />
             </div>
           ))}
         </div>

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { defaultData, type AppData } from "./defaults";
+import { defaultData, setPlanStart, type AppData } from "./defaults";
 import { toKey, type DateKey } from "./dates";
-import { validateData } from "./validate";
+import { normalizeData, validateData } from "./validate";
 
 export const STORAGE_KEY = "ninety-day-tracker";
 
@@ -23,6 +23,8 @@ interface Store {
   update: (fn: (d: AppData) => AppData) => void;
   replace: (d: AppData) => void;
   today: DateKey;
+  /** False until the user presses Start or checks in for the first time. */
+  started: boolean;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -46,7 +48,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const update = useCallback((fn: (d: AppData) => AppData) => setData(fn), []);
-  const value = useMemo(() => ({ data, update, replace: setData, today }), [data, update, today]);
+  const replace = useCallback((d: AppData) => setData(normalizeData(d)), []);
+
+  // Runs during render, before any child reads PLAN_START. An unstarted plan floats on today.
+  const started = data.startDate != null;
+  setPlanStart(data.startDate ?? today);
+
+  const value = useMemo(() => ({ data, update, replace, today, started }), [data, update, replace, today, started]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

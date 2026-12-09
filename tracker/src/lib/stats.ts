@@ -77,7 +77,8 @@ export function strongShare(d: AppData, today: DateKey): number | null {
 }
 
 export function planDay(today: DateKey) {
-  return Math.max(0, Math.min(PLAN_DAYS, diffDays(PLAN_START, today) + 1));
+  // Floor of 1: before the plan starts (or with a future start date) the header still reads Day 1.
+  return Math.max(1, Math.min(PLAN_DAYS, diffDays(PLAN_START, today) + 1));
 }
 
 export function monthFor(dayNumber: number) {
