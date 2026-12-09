@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
-import { Check, Minus, Pencil, Plus, Trash2 } from "lucide-react";
-import { Card, ConfirmDialog, Modal, ProgressBar } from "../components/ui";
+import { Check, Minus, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { Card, ConfirmDialog, EmptyState, Modal, ProgressBar } from "../components/ui";
 import { AREAS, AREA_IDS, MONTHS, uid, type AreaId, type Goal } from "../lib/defaults";
 import { goalProgress, monthFor, planDay } from "../lib/stats";
 import { setGoalValue } from "../lib/actions";
@@ -9,10 +9,14 @@ import { useStore } from "../lib/store";
 const round = (n: number) => Math.round(n * 100) / 100;
 const stepFor = (g: Goal) => (g.unit === "kg" ? 0.5 : 1);
 
-export default function Goals() {
+export default function Goals({ openNew }: { openNew?: boolean }) {
   const { data, update, today } = useStore();
-  const [editing, setEditing] = useState<Goal | "new" | null>(null);
+  const [editing, setEditing] = useState<Goal | "new" | null>(openNew ? "new" : null);
   const currentMonth = monthFor(planDay(today)).n;
+  const close = () => {
+    setEditing(null);
+    if (window.location.hash.endsWith("/new")) history.replaceState(null, "", "#/goals");
+  };
 
   return (
     <div className="goals-layout">
@@ -28,7 +32,11 @@ export default function Goals() {
           if (!goals.length) return null;
           const color = AREAS[area].color;
           return (
-            <Card key={area} title={<span className="area-title"><span className="swatch" style={{ background: color }} />{AREAS[area].name}</span>}>
+            <Card
+              key={area}
+              title={<span className="area-title"><span className="swatch" style={{ background: color }} />{AREAS[area].name}</span>}
+              subtitle={`${goals.length} goal${goals.length === 1 ? "" : "s"} · ${Math.round((goals.reduce((s, g) => s + goalProgress(g.start, g.current, g.target), 0) / goals.length) * 100)}% average progress`}
+            >
               <div className="goal-list">
                 {goals.map((g) => (
                   <GoalRow key={g.id} goal={g} color={color} onEdit={() => setEditing(g)} onSet={(v) => update((d) => setGoalValue(d, g.id, v))} />
@@ -37,7 +45,16 @@ export default function Goals() {
             </Card>
           );
         })}
-        {!data.goals.length && <Card><p className="muted">No goals yet.</p></Card>}
+        {!data.goals.length && (
+          <Card>
+            <EmptyState
+              icon={<Target size={20} />}
+              title="No goals yet"
+              text="Goals give your habits a finish line. Add one with a start value, a target and a unit."
+              action={<button className="btn btn-primary" onClick={() => setEditing("new")}><Plus size={16} /> Create your first goal</button>}
+            />
+          </Card>
+        )}
       </div>
 
       <aside className="stack">
@@ -54,10 +71,12 @@ export default function Goals() {
                   {m.n === currentMonth && <span className="pill pill-accent">Now</span>}
                 </span>
               }
-              action={<span className="muted num small">{done}/{items.length}</span>}
+              subtitle={`${m.theme} · days ${m.from}–${m.to}`}
+              action={<span className="pill num">{done}/{items.length} done</span>}
             >
-              <p className="muted small month-theme">{m.theme} · days {m.from}–{m.to}</p>
+              <ProgressBar value={items.length ? done / items.length : 0} thin label={`Month ${m.n} milestones`} />
               <ul className="milestones">
+                {!items.length && <li className="muted small">No milestones for this month.</li>}
                 {items.map((x) => (
                   <li key={x.id}>
                     <button
@@ -66,7 +85,7 @@ export default function Goals() {
                       aria-checked={x.done}
                       onClick={() => update((d) => ({ ...d, milestones: d.milestones.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) }))}
                     >
-                      <span className="checkbox small-box" aria-hidden="true">{x.done && <Check size={12} strokeWidth={3} />}</span>
+                      <span className="checkbox small-box" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                       <span>{x.text}</span>
                     </button>
                   </li>
@@ -80,14 +99,14 @@ export default function Goals() {
       {editing && (
         <GoalModal
           goal={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
+          onClose={close}
           onSave={(g) => {
             update((d) => ({ ...d, goals: d.goals.some((x) => x.id === g.id) ? d.goals.map((x) => (x.id === g.id ? g : x)) : [...d.goals, g] }));
-            setEditing(null);
+            close();
           }}
           onDelete={(id) => {
             update((d) => ({ ...d, goals: d.goals.filter((x) => x.id !== id) }));
-            setEditing(null);
+            close();
           }}
         />
       )}

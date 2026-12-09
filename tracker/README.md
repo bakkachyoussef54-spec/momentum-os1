@@ -11,7 +11,9 @@ pnpm build      # typecheck + production build into dist/
 
 ## Data
 
-Everything is stored in `localStorage` under the key `ninety-day-tracker` as one versioned JSON object (`version: 1`). Settings can download a backup, restore a validated backup, or reset to the default plan. Dates are local-timezone `YYYY-MM-DD` keys.
+Everything is stored in `localStorage` under the key `ninety-day-tracker` as one versioned JSON object (`version: 1`). The light/dark preference is kept separately under `ninety-day-tracker-theme`, so it never touches tracked data or backups. Settings can download a backup, restore a validated backup, or reset to the default plan. Dates are local-timezone `YYYY-MM-DD` keys.
+
+`#/habits/new` and `#/goals/new` open the create dialog directly; empty-state buttons use them.
 
 ## Rules worth knowing
 

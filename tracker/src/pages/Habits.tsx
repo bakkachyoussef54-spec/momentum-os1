@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { AreaTag, Card, ConfirmDialog, Modal } from "../components/ui";
+import { Check, ChevronLeft, ChevronRight, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
+import { AreaTag, Card, ConfirmDialog, EmptyState, Modal } from "../components/ui";
+import { useToggleHabit } from "../components/Celebrate";
 import { addDays, fmt, fmtShort, maxKey, minKey, range, type DateKey } from "../lib/dates";
 import { AREAS, AREA_IDS, EVERY_DAY, PLAN_END, PLAN_START, uid, type AreaId, type Habit } from "../lib/defaults";
 import { bestStreak, currentStreak, fmtPct, habitRate, isDone, isScheduled } from "../lib/stats";
-import { deleteHabit, toggleCheck } from "../lib/actions";
+import { deleteHabit } from "../lib/actions";
 import { useStore } from "../lib/store";
 
 const WEEKDAYS = [
@@ -17,24 +18,31 @@ const WEEKDAYS = [
   { d: 0, s: "Sun" },
 ];
 
-export default function Habits() {
+export default function Habits({ openNew }: { openNew?: boolean }) {
   const { data, update, today } = useStore();
+  const toggle = useToggleHabit();
   const latest = minKey(maxKey(today, addDays(PLAN_START, 6)), PLAN_END);
   const [end, setEnd] = useState<DateKey>(latest);
   const days = range(addDays(end, -6), end);
-  const [editing, setEditing] = useState<Habit | "new" | null>(null);
+  const [editing, setEditing] = useState<Habit | "new" | null>(openNew ? "new" : null);
+  const [popped, setPopped] = useState<string | null>(null);
+  const close = () => {
+    setEditing(null);
+    if (window.location.hash.endsWith("/new")) history.replaceState(null, "", "#/habits");
+  };
 
   return (
     <div className="stack">
       <Card
-        title={`${fmtShort(days[0])} – ${fmtShort(end)}`}
+        title="Last 7 days"
+        subtitle={`${fmtShort(days[0])} – ${fmtShort(end)} · ${data.habits.length} habit${data.habits.length === 1 ? "" : "s"}`}
         action={
           <div className="row gap">
             <div className="day-nav">
-              <button className="icon-btn" aria-label="Previous week" disabled={days[0] <= PLAN_START} onClick={() => setEnd(maxKey(addDays(end, -7), addDays(PLAN_START, 6)))}>
+              <button className="icon-btn bordered" aria-label="Previous week" disabled={days[0] <= PLAN_START} onClick={() => setEnd(maxKey(addDays(end, -7), addDays(PLAN_START, 6)))}>
                 <ChevronLeft size={18} />
               </button>
-              <button className="icon-btn" aria-label="Next week" disabled={end >= latest} onClick={() => setEnd(minKey(addDays(end, 7), latest))}>
+              <button className="icon-btn bordered" aria-label="Next week" disabled={end >= latest} onClick={() => setEnd(minKey(addDays(end, 7), latest))}>
                 <ChevronRight size={18} />
               </button>
             </div>
@@ -44,6 +52,15 @@ export default function Habits() {
           </div>
         }
       >
+        {!data.habits.length ? (
+          <EmptyState
+            icon={<ListChecks size={20} />}
+            title="No habits yet"
+            text="Habits are the daily actions behind your goals. Add one, pick its area and the days it's scheduled."
+            action={<button className="btn btn-primary" onClick={() => setEditing("new")}><Plus size={16} /> Add your first habit</button>}
+          />
+        ) : (
+        <>
         <div className="table-scroll">
           <table className="habit-grid">
             <thead>
@@ -80,16 +97,19 @@ export default function Habits() {
                       return (
                         <td key={k} className={k === today ? "is-today" : ""}>
                           <button
-                            className={`dot-btn ${done ? "done" : ""} ${sched ? "" : "rest"}`}
+                            className={`dot-btn ${done ? "done" : ""} ${sched ? "" : "rest"} ${done && popped === h.id + k ? "pop" : ""}`}
                             style={{ ["--area" as string]: color }}
                             role="checkbox"
                             aria-checked={done}
                             aria-label={label}
                             title={sched ? undefined : "Rest day"}
                             disabled={locked}
-                            onClick={() => update((d) => toggleCheck(d, h.id, k))}
+                            onClick={() => {
+                              setPopped(h.id + k);
+                              toggle(h.id, k);
+                            }}
                           >
-                            {done && <Check size={13} strokeWidth={3} />}
+                            <Check size={13} strokeWidth={3} />
                           </button>
                         </td>
                       );
@@ -107,25 +127,26 @@ export default function Habits() {
               })}
             </tbody>
           </table>
-          {!data.habits.length && <p className="muted pad">No habits yet. Add your first one.</p>}
         </div>
         <p className="muted small grid-hint">Faded dashed circles are rest days. They never break a streak.</p>
+        </>
+        )}
       </Card>
 
       {editing && (
         <HabitModal
           habit={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
+          onClose={close}
           onSave={(h) => {
             update((d) => ({
               ...d,
               habits: d.habits.some((x) => x.id === h.id) ? d.habits.map((x) => (x.id === h.id ? h : x)) : [...d.habits, h],
             }));
-            setEditing(null);
+            close();
           }}
           onDelete={(id) => {
             update((d) => deleteHabit(d, id));
-            setEditing(null);
+            close();
           }}
         />
       )}

@@ -1,8 +1,10 @@
-import { BarChart3, CalendarCheck, Dumbbell, LayoutDashboard, NotebookPen, Settings, Target } from "lucide-react";
+import { CalendarCheck, Dumbbell, LayoutDashboard, NotebookPen, Settings, Target } from "lucide-react";
 import { diffDays } from "../lib/dates";
 import { MONTHS, PLAN_DAYS, PLAN_END, PLAN_START } from "../lib/defaults";
 import { monthFor, planDay } from "../lib/stats";
 import { useStore } from "../lib/store";
+import { Logo, LogoMark } from "./Logo";
+import { ThemeToggle } from "./ui";
 
 export type Page = "dashboard" | "habits" | "goals" | "review" | "body" | "settings";
 
@@ -16,13 +18,15 @@ export const NAV: { id: Page; label: string; short: string; icon: typeof LayoutD
 ];
 
 export function Sidebar({ page }: { page: Page }) {
+  const { today } = useStore();
+  const day = planDay(today);
   return (
     <aside className="sidebar">
-      <div className="brand">
-        <span className="brand-mark"><BarChart3 size={16} /></span>
-        <span>90-Day Tracker</span>
-      </div>
+      <a href="#/dashboard" className="brand" aria-label="90-Day Tracker home">
+        <Logo />
+      </a>
       <nav aria-label="Main">
+        <p className="nav-section">Workspace</p>
         {NAV.map(({ id, label, icon: Icon }) => (
           <a key={id} href={`#/${id}`} className={`nav-link ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
             <Icon size={17} />
@@ -30,7 +34,19 @@ export function Sidebar({ page }: { page: Page }) {
           </a>
         ))}
       </nav>
-      <p className="sidebar-foot">Data is stored only in this browser.</p>
+      <div className="sidebar-foot">
+        <div className="side-progress">
+          <div className="side-progress-top">
+            <span>Plan progress</span>
+            <span className="num">{Math.round((day / PLAN_DAYS) * 100)}%</span>
+          </div>
+          <div className="side-progress-track">
+            <div style={{ width: `${(day / PLAN_DAYS) * 100}%` }} />
+          </div>
+        </div>
+        <ThemeToggle withLabel />
+        <p className="sidebar-note">Data stays in this browser.</p>
+      </div>
     </aside>
   );
 }
@@ -40,11 +56,23 @@ export function TabBar({ page }: { page: Page }) {
     <nav className="tabbar" aria-label="Main">
       {NAV.map(({ id, short, icon: Icon }) => (
         <a key={id} href={`#/${id}`} className={`tab ${page === id ? "active" : ""}`} aria-current={page === id ? "page" : undefined}>
-          <Icon size={20} />
+          <span className="tab-icon"><Icon size={20} /></span>
           <span>{short}</span>
         </a>
       ))}
     </nav>
+  );
+}
+
+export function MobileTopBar() {
+  return (
+    <div className="mobile-top">
+      <a href="#/dashboard" className="brand-mobile" aria-label="90-Day Tracker home">
+        <LogoMark size={26} />
+        <span>90-Day Tracker</span>
+      </a>
+      <ThemeToggle />
+    </div>
   );
 }
 
@@ -64,30 +92,40 @@ export function PlanHeader({ title }: { title: string }) {
   return (
     <header className="plan-header">
       <div className="plan-row">
-        <div>
-          <h1 className="page-title">{title}</h1>
-          <p className="plan-meta">
-            <span className="plan-day">Day {day} / {PLAN_DAYS}</span>
-            <span className="dot" aria-hidden="true">·</span>
-            <span>Month {month.n}: {month.theme}</span>
+        <div className="plan-titles">
+          <p className="eyebrow">
+            Month {month.n} · {month.theme}
           </p>
+          <h1 className="page-title">{title}</h1>
         </div>
-        <span className="pill">{status}</span>
+        <div className="plan-badges">
+          <span className="day-badge">
+            Day <strong className="num">{day}</strong>
+            <span className="muted"> / {PLAN_DAYS}</span>
+          </span>
+          <span className="pill">{status}</span>
+        </div>
       </div>
-      <div className="plan-progress" aria-label={`Plan progress: day ${day} of ${PLAN_DAYS}`}>
-        <div className="plan-track">
-          <div className="plan-fill" style={{ width: `${(day / PLAN_DAYS) * 100}%` }} />
-          {MONTHS.slice(1).map((m) => (
-            <span key={m.n} className="plan-tick" style={{ left: `${((m.from - 1) / PLAN_DAYS) * 100}%` }} />
-          ))}
-        </div>
-        <div className="plan-labels">
-          {MONTHS.map((m) => (
-            <span key={m.n} className={m.n === month.n ? "current" : ""} style={{ width: `${(30 / PLAN_DAYS) * 100}%` }}>
-              M{m.n}
-            </span>
-          ))}
-        </div>
+
+      <div className="plan-progress" role="progressbar" aria-label="90-day plan progress" aria-valuemin={0} aria-valuemax={PLAN_DAYS} aria-valuenow={day}>
+        {MONTHS.map((m) => {
+          const fill = Math.max(0, Math.min(1, (day - m.from + 1) / (m.to - m.from + 1)));
+          const state = m.n < month.n || (afterEnd && m.n === 3) ? "past" : m.n === month.n ? "current" : "future";
+          return (
+            <div key={m.n} className={`plan-seg ${state}`}>
+              <div className="plan-seg-track">
+                <div className="plan-seg-fill" style={{ width: `${fill * 100}%` }} />
+              </div>
+              <div className="plan-seg-label">
+                <span className="plan-seg-name">M{m.n}</span>
+                <span className="plan-seg-theme">{m.theme}</span>
+                <span className="plan-seg-days num">
+                  {m.from}–{m.to}
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </header>
   );

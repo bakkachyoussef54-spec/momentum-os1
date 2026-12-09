@@ -18,25 +18,27 @@ export default function Review() {
   const target = outreachTarget(monday);
   const set = (patch: Partial<WeeklyReview>) => update((d) => patchReview(d, monday, patch));
 
+  const tracked = counted.length;
+  const trackedLabel = tracked ? `${tracked} of 7 days tracked` : "No days tracked yet";
   const stats = [
-    { icon: <Activity size={16} />, label: "Completion", value: fmtPct(avgCompletion(data, counted)) },
-    { icon: <Sunrise size={16} />, label: "Fajr in jama'a", value: `${countDone(data, HABIT.fajr, counted)}/7` },
-    { icon: <CalendarCheck size={16} />, label: "5 prayers days", value: `${countDone(data, HABIT.prayers, counted)}/7` },
-    { icon: <Dumbbell size={16} />, label: "Workouts", value: `${countDone(data, HABIT.workout, counted)}/6` },
-    { icon: <ShieldCheck size={16} />, label: "Clean days", value: `${countDone(data, HABIT.clean, counted)}/7` },
+    { icon: <Activity size={16} />, label: "Completion", value: fmtPct(avgCompletion(data, counted)), sub: trackedLabel },
+    { icon: <Sunrise size={16} />, label: "Fajr in jama'a", value: `${countDone(data, HABIT.fajr, counted)}/7`, sub: "Days prayed in jama'a" },
+    { icon: <CalendarCheck size={16} />, label: "5 prayers days", value: `${countDone(data, HABIT.prayers, counted)}/7`, sub: "All prayers on time" },
+    { icon: <Dumbbell size={16} />, label: "Workouts", value: `${countDone(data, HABIT.workout, counted)}/6`, sub: "Sunday is rest" },
+    { icon: <ShieldCheck size={16} />, label: "Clean days", value: `${countDone(data, HABIT.clean, counted)}/7`, sub: "No porn / scroll / cigarette" },
   ];
 
   return (
     <div className="stack">
       <div className="row between">
         <div className="day-nav">
-          <button className="icon-btn" aria-label="Previous week" disabled={monday <= firstWeek} onClick={() => setMonday(addDays(monday, -7))}>
+          <button className="icon-btn bordered" aria-label="Previous week" disabled={monday <= firstWeek} onClick={() => setMonday(addDays(monday, -7))}>
             <ChevronLeft size={18} />
           </button>
           <span className="week-label">
             {fmtShort(monday)} – {fmtShort(addDays(monday, 6))}
           </span>
-          <button className="icon-btn" aria-label="Next week" disabled={monday >= lastWeek} onClick={() => setMonday(addDays(monday, 7))}>
+          <button className="icon-btn bordered" aria-label="Next week" disabled={monday >= lastWeek} onClick={() => setMonday(addDays(monday, 7))}>
             <ChevronRight size={18} />
           </button>
         </div>
@@ -44,26 +46,26 @@ export default function Review() {
       </div>
 
       <div className="grid-5">
-        {stats.map((s) => <StatCard key={s.label} icon={s.icon} label={s.label} value={s.value} />)}
+        {stats.map((s) => <StatCard key={s.label} icon={s.icon} label={s.label} value={s.value} sub={s.sub} />)}
       </div>
 
       <div className="grid-2">
-        <Card title="Outreach messages sent">
+        <Card title="Outreach messages sent" subtitle="Cold DMs, emails and proposals">
           <MetricInput
             id="outreach"
             value={review.outreach}
             target={target}
             color={AREAS.money.color}
             onChange={(v) => set({ outreach: v })}
-            hint={target ? `Target ${target} this week` : "No target in month 1"}
+            hint={target ? `Target ${target} this week` : "No outreach target in Month 1. Focus on the foundation."}
           />
         </Card>
-        <Card title="Deep work hours">
+        <Card title="Deep work hours" subtitle="Focused, distraction-free skill work">
           <MetricInput id="deep" value={review.deepWorkHours} target={15} step={0.5} color={AREAS.skill.color} onChange={(v) => set({ deepWorkHours: v })} hint="Target 15 hours" />
         </Card>
       </div>
 
-      <Card title="Reflection">
+      <Card title="Reflection" subtitle="Saved automatically as you type">
         <div className="form">
           <label className="field">
             <span>What went well?</span>
@@ -77,7 +79,6 @@ export default function Review() {
             <span>Main focus for next week</span>
             <textarea rows={3} value={review.nextFocus} onChange={(e) => set({ nextFocus: e.target.value })} placeholder="One clear priority." />
           </label>
-          <p className="muted small">Saved automatically.</p>
         </div>
       </Card>
     </div>
@@ -98,7 +99,7 @@ function MetricInput({ id, value, target, step = 1, color, onChange, hint }: { i
           value={value}
           onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
         />
-        <span className="muted num">/ {target || "—"}</span>
+        <span className="muted num">{target ? `of ${target}` : "no target"}</span>
       </div>
       <ProgressBar value={target ? value / target : 0} color={color} label={hint} />
       <p className="muted small">{hint}</p>

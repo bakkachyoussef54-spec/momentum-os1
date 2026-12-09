@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Save, Trash2 } from "lucide-react";
-import { Card, ConfirmDialog, NumberField } from "../components/ui";
+import { History, LineChart as LineChartIcon, Plus, Save, Trash2 } from "lucide-react";
+import { Card, ConfirmDialog, EmptyState, NumberField } from "../components/ui";
+import { useTheme } from "../lib/theme";
 import { fmtShort, isDateKey } from "../lib/dates";
 import { uid, type BodyLog } from "../lib/defaults";
 import { saveBodyLog } from "../lib/actions";
@@ -25,6 +26,8 @@ export default function Body() {
   const [pushups, setPushups] = useState<Num>("");
   const [flash, setFlash] = useState("");
   const [toDelete, setToDelete] = useState<BodyLog | null>(null);
+  const weightRef = useRef<HTMLInputElement>(null);
+  const { chart: c } = useTheme();
 
   const any = [weight, pullups, dips, pushups].some((v) => v !== "");
   const negative = [weight, pullups, dips, pushups].some((v) => v !== "" && v < 0);
@@ -55,18 +58,24 @@ export default function Body() {
   const logs = [...data.bodyLogs].sort((a, b) => a.date.localeCompare(b.date));
   const chart = logs.map((l) => ({ label: fmtShort(l.date), pullups: l.pullups, dips: l.dips, pushups: l.pushups }));
   const hasStrength = logs.some((l) => l.pullups != null || l.dips != null || l.pushups != null);
+  const startLogging = () => {
+    weightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    weightRef.current?.focus({ preventScroll: true });
+  };
+  const cell = (v: number | null, unit = "") =>
+    v == null ? <span className="not-logged">Not logged</span> : <>{v}{unit}</>;
 
   return (
     <div className="stack">
       <div className="grid-main body-grid">
-        <Card title="Log a measurement">
+        <Card title="Log a measurement" subtitle="One entry per date; saving again updates it">
           <form className="form" onSubmit={submit}>
             <label className="field">
               <span>Date</span>
               <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
             </label>
             <div className="form-2">
-              <NumberField id="weight" label="Weight (kg)" value={weight} onChange={setWeight} step={0.1} min={0} />
+              <NumberField id="weight" label="Weight (kg)" value={weight} onChange={setWeight} step={0.1} min={0} inputRef={weightRef} />
               <NumberField id="pullups" label="Max pull-ups" value={pullups} onChange={setPullups} min={0} />
               <NumberField id="dips" label="Max dips" value={dips} onChange={setDips} min={0} />
               <NumberField id="pushups" label="Max push-ups" value={pushups} onChange={setPushups} min={0} />
@@ -82,29 +91,37 @@ export default function Body() {
           </form>
         </Card>
 
-        <Card title="Strength over time">
+        <Card title="Strength over time" subtitle="Max reps in a row">
           {hasStrength ? (
             <div className="chart chart-tall">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
                 <LineChart data={chart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#1e2330" />
-                  <XAxis dataKey="label" tick={{ fill: "#6b7280", fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fill: "#6b7280", fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ background: "#151924", border: "1px solid #262b38", borderRadius: 10, color: "#e5e7eb" }} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: "#9ca3af" }} />
+                  <CartesianGrid vertical={false} stroke={c.grid} />
+                  <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    contentStyle={{ background: c.tooltipBg, border: `1px solid ${c.tooltipBorder}`, borderRadius: 12, color: c.tooltipText }}
+                    labelStyle={{ color: c.tooltipText, fontWeight: 600 }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12, color: c.axis }} />
                   {SERIES.map((s) => (
-                    <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                    <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="muted chart-empty">Log your max reps to see the trend.</p>
+            <EmptyState
+              icon={<LineChartIcon size={20} />}
+              title="No strength data yet"
+              text="Test your max pull-ups, dips and push-ups, then log them to see your trend over 90 days."
+              action={<button className="btn btn-primary" onClick={startLogging}><Plus size={16} /> Log your first test</button>}
+            />
           )}
         </Card>
       </div>
 
-      <Card title="History">
+      <Card title="History" subtitle={`${logs.length} entr${logs.length === 1 ? "y" : "ies"}`}>
         {logs.length ? (
           <div className="table-scroll">
             <table className="table">
@@ -122,10 +139,10 @@ export default function Body() {
                 {[...logs].reverse().map((l) => (
                   <tr key={l.id}>
                     <td className="left">{fmtShort(l.date)}</td>
-                    <td className="num">{l.weight ?? "—"}{l.weight != null && " kg"}</td>
-                    <td className="num">{l.pullups ?? "—"}</td>
-                    <td className="num">{l.dips ?? "—"}</td>
-                    <td className="num">{l.pushups ?? "—"}</td>
+                    <td className="num">{cell(l.weight, " kg")}</td>
+                    <td className="num">{cell(l.pullups)}</td>
+                    <td className="num">{cell(l.dips)}</td>
+                    <td className="num">{cell(l.pushups)}</td>
                     <td>
                       <button className="icon-btn" aria-label={`Delete entry for ${fmtShort(l.date)}`} onClick={() => setToDelete(l)}>
                         <Trash2 size={15} />
@@ -137,7 +154,12 @@ export default function Body() {
             </table>
           </div>
         ) : (
-          <p className="muted">No entries yet.</p>
+          <EmptyState
+            icon={<History size={20} />}
+            title="No measurements yet"
+            text="Your weight and max-rep tests will be listed here, newest first."
+            action={<button className="btn" onClick={startLogging}>Log a measurement</button>}
+          />
         )}
       </Card>
 
