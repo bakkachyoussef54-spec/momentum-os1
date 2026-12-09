@@ -5,7 +5,11 @@ import App from "./App";
 import { StoreProvider } from "./lib/store";
 import { ThemeProvider } from "./lib/theme";
 import { CelebrationProvider } from "./components/Celebrate";
+import Onboarding from "./components/Onboarding";
+import { registerServiceWorker } from "./lib/pwa";
 import "./styles.css";
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -13,6 +17,7 @@ createRoot(document.getElementById("root")!).render(
       <StoreProvider>
         <CelebrationProvider>
           <App />
+          <Onboarding />
         </CelebrationProvider>
       </StoreProvider>
     </ThemeProvider>

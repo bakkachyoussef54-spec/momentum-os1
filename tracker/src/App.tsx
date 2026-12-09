@@ -6,6 +6,7 @@ import Goals from "./pages/Goals";
 import Review from "./pages/Review";
 import Body from "./pages/Body";
 import SettingsPage from "./pages/Settings";
+import Stats from "./pages/Stats";
 
 /** Hash routes look like `#/habits` or `#/habits/new` (opens the create modal). */
 function readRoute(): { page: Page; sub: string } {
@@ -45,6 +46,7 @@ export default function App() {
           {page === "goals" && <Goals openNew={openNew} />}
           {page === "review" && <Review />}
           {page === "body" && <Body />}
+          {page === "stats" && <Stats />}
           {page === "settings" && <SettingsPage />}
         </div>
       </main>

@@ -159,7 +159,7 @@ function GoalRow({ goal: g, color, onEdit, onSet }: { goal: Goal; color: string;
   );
 }
 
-function GoalModal({ goal, onClose, onSave, onDelete }: { goal: Goal | null; onClose: () => void; onSave: (g: Goal) => void; onDelete: (id: string) => void }) {
+export function GoalModal({ goal, onClose, onSave, onDelete }: { goal: Goal | null; onClose: () => void; onSave: (g: Goal) => void; onDelete: (id: string) => void }) {
   const [f, setF] = useState({
     name: goal?.name ?? "",
     area: goal?.area ?? ("din" as AreaId),

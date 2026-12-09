@@ -1,4 +1,4 @@
-import { CalendarCheck, Dumbbell, LayoutDashboard, NotebookPen, Settings, Target } from "lucide-react";
+import { BarChart3, CalendarCheck, Dumbbell, LayoutDashboard, NotebookPen, Settings, Target } from "lucide-react";
 import { diffDays } from "../lib/dates";
 import { MONTHS, PLAN_DAYS, PLAN_END, PLAN_START } from "../lib/defaults";
 import { monthFor, planDay } from "../lib/stats";
@@ -6,11 +6,12 @@ import { useStore } from "../lib/store";
 import { Logo, LogoMark } from "./Logo";
 import { ThemeToggle } from "./ui";
 
-export type Page = "dashboard" | "habits" | "goals" | "review" | "body" | "settings";
+export type Page = "dashboard" | "habits" | "stats" | "goals" | "review" | "body" | "settings";
 
 export const NAV: { id: Page; label: string; short: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", short: "Today", icon: LayoutDashboard },
   { id: "habits", label: "Habits", short: "Habits", icon: CalendarCheck },
+  { id: "stats", label: "Stats", short: "Stats", icon: BarChart3 },
   { id: "goals", label: "Goals", short: "Goals", icon: Target },
   { id: "review", label: "Weekly review", short: "Review", icon: NotebookPen },
   { id: "body", label: "Body", short: "Body", icon: Dumbbell },
