@@ -96,7 +96,8 @@ export function countDone(d: AppData, habitId: string, days: DateKey[]) {
   return days.filter((k) => k >= PLAN_START && isDone(d, habitId, k)).length;
 }
 
-export const fmtPct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+/** Empty periods read as 0%; callers add a label explaining why. */
+export const fmtPct = (v: number | null) => `${Math.round((v ?? 0) * 100)}%`;
 
 export function goalProgress(start: number, current: number, target: number) {
   if (target === start) return current >= target ? 1 : 0;

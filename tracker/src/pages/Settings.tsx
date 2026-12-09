@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
-import { Download, HardDrive, RotateCcw, Upload } from "lucide-react";
+import { Download, HardDrive, Moon, RotateCcw, Sun, Upload } from "lucide-react";
 import { Card, ConfirmDialog } from "../components/ui";
+import { useTheme } from "../lib/theme";
 import { defaultData, type AppData } from "../lib/defaults";
 import { validateData } from "../lib/validate";
 import { STORAGE_KEY, useStore } from "../lib/store";
 
 export default function SettingsPage() {
   const { data, replace, today } = useStore();
+  const { theme, toggle } = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState<AppData | null>(null);
@@ -54,7 +56,19 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="Backup & restore">
+      <Card title="Appearance" subtitle="Saved on this device">
+        <div className="settings-actions">
+          <div>
+            <h3>{theme === "dark" ? "Dark mode" : "Light mode"}</h3>
+            <p className="muted small">Switch anytime. Your tracked data isn't affected.</p>
+          </div>
+          <button className="btn" onClick={toggle}>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />} Use {theme === "dark" ? "light" : "dark"} mode
+          </button>
+        </div>
+      </Card>
+
+      <Card title="Backup & restore" subtitle="Download a copy regularly">
         <div className="settings-actions">
           <div>
             <h3>Download backup</h3>

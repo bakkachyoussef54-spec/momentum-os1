@@ -1,11 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>90-Day Tracker · Habits, goals & weekly reviews</title>
+    <meta
+      name="description"
+      content="A private 90-day habit and goal tracker: daily check-ins, streaks, weekly reviews, strength logs and progress charts. Works offline; your data stays in your browser."
+    />
     <meta name="theme-color" content="#0b0d12" />
+    <meta name="color-scheme" content="dark light" />
+    <meta property="og:title" content="90-Day Tracker" />
+    <meta property="og:description" content="Daily habits, streaks, goals and weekly reviews for a focused 90-day plan." />
+    <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>90-Day Tracker</title>
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem("ninety-day-tracker-theme") === "light" ? "light" : "dark";
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

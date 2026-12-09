@@ -1,18 +1,39 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Moon, Sun, X } from "lucide-react";
 import { AREAS, type AreaId } from "../lib/defaults";
+import { useTheme } from "../lib/theme";
 
-export function Card({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, subtitle, action, children, className = "" }: {
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={`card ${className}`}>
       {(title || action) && (
         <header className="card-head">
-          {title && <h2 className="card-title">{title}</h2>}
+          <div className="card-head-text">
+            {title && <h2 className="card-title">{title}</h2>}
+            {subtitle && <p className="card-subtitle">{subtitle}</p>}
+          </div>
           {action}
         </header>
       )}
       {children}
     </section>
+  );
+}
+
+export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon">{icon}</span>
+      <p className="empty-title">{title}</p>
+      <p className="empty-text">{text}</p>
+      {action && <div className="empty-action">{action}</div>}
+    </div>
   );
 }
 
@@ -33,34 +54,39 @@ export function ProgressBar({ value, color = "var(--accent)", label, thin }: { v
 }
 
 export function AreaTag({ area }: { area: AreaId }) {
-  const a = AREAS[area];
   return (
-    <span className="tag" style={{ color: a.color, background: `${a.color}1a`, borderColor: `${a.color}33` }}>
-      {a.name}
+    <span className="tag" style={{ "--tag": AREAS[area].color } as CSSProperties}>
+      {AREAS[area].name}
     </span>
   );
 }
 
-export function Ring({ value, size = 132, stroke = 10, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
+export function Ring({ value, size = 136, stroke = 12, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));
   return (
     <div className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--track)" strokeWidth={stroke} fill="none" />
+        <defs>
+          <linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#4ade80" />
+            <stop offset="1" stopColor="#16a34a" />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} className="ring-track" strokeWidth={stroke} fill="none" />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke="var(--accent)"
+          stroke="url(#ring-g)"
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - v)}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: "stroke-dashoffset .5s ease" }}
+          className="ring-value"
         />
       </svg>
       <div className="ring-center">{children}</div>
@@ -72,8 +98,7 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not(.icon-btn)");
-    first?.focus();
+    ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not(.icon-btn)")?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => {
@@ -121,33 +146,66 @@ export function ConfirmDialog({ title, message, confirmLabel = "Confirm", danger
   );
 }
 
-export function StatCard({ icon, label, value, sub, progress }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; progress?: number }) {
+export function StatCard({ icon, label, value, sub, progress, tone }: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  progress?: number;
+  tone?: string;
+}) {
   return (
-    <div className="card stat">
+    <div className="card stat" style={tone ? ({ "--tone": tone } as CSSProperties) : undefined}>
       <div className="stat-top">
         <span className="stat-icon">{icon}</span>
         <span className="stat-label">{label}</span>
       </div>
       <div className="stat-value">{value}</div>
-      {progress != null && <ProgressBar value={progress} thin label={label} />}
+      {progress != null && <ProgressBar value={progress} thin label={label} color={tone} />}
       {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
 }
 
-export function NumberField({ label, value, onChange, step = 1, min, id }: { label: string; value: number | ""; onChange: (v: number | "") => void; step?: number; min?: number; id: string }) {
+export function NumberField({ label, value, onChange, step = 1, min, id, inputRef }: {
+  label: string;
+  value: number | "";
+  onChange: (v: number | "") => void;
+  step?: number;
+  min?: number;
+  id: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+}) {
   return (
     <label className="field" htmlFor={id}>
       <span>{label}</span>
       <input
+        ref={inputRef}
         id={id}
         type="number"
         inputMode="decimal"
         step={step}
         min={min}
+        placeholder="0"
         value={value}
         onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
       />
     </label>
+  );
+}
+
+export function ThemeToggle({ withLabel }: { withLabel?: boolean }) {
+  const { theme, toggle } = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
+  const Icon = theme === "dark" ? Sun : Moon;
+  return withLabel ? (
+    <button className="nav-link theme-toggle" onClick={toggle} aria-label={`Switch to ${next} mode`}>
+      <Icon size={17} />
+      <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+    </button>
+  ) : (
+    <button className="icon-btn bordered" onClick={toggle} aria-label={`Switch to ${next} mode`}>
+      <Icon size={17} />
+    </button>
   );
 }
