@@ -9,7 +9,7 @@ type Burst = { id: number; title: string; body: string; confetti: boolean };
 
 const Ctx = createContext<((b: Omit<Burst, "id">) => void) | null>(null);
 
-const COLORS = ["#22c55e", "#34d399", "#facc15", "#60a5fa", "#a78bfa", "#f472b6", "#f97316"];
+const COLORS = ["#3b82f6", "#8b5cf6", "#22c55e", "#34d399", "#facc15", "#60a5fa", "#a78bfa", "#f472b6", "#f97316"];
 const PIECES = Array.from({ length: 36 }, (_, i) => ({
   x: Math.round(Math.cos((i / 36) * Math.PI * 2) * (140 + (i % 5) * 40)),
   y: Math.round(Math.sin((i / 36) * Math.PI * 2) * (90 + (i % 4) * 35) - 60),

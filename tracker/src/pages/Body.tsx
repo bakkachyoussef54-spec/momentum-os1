@@ -153,7 +153,7 @@ export default function Body() {
                 />
                 <Legend wrapperStyle={{ fontSize: 12, color: c.axis }} />
                 {weightGoal && (
-                  <ReferenceLine yAxisId="kg" y={weightGoal.target} stroke="#22c55e" strokeDasharray="4 4" strokeOpacity={0.7} />
+                  <ReferenceLine yAxisId="kg" y={weightGoal.target} stroke={c.ref} strokeDasharray="4 4" strokeOpacity={0.8} />
                 )}
                 <Line yAxisId="kg" type="monotone" dataKey="weight" name="Weight" stroke="#34d399" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />
                 <Line yAxisId="reps" type="monotone" dataKey="pullups" name="Pull-ups" stroke="#f97316" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} connectNulls />

@@ -5,29 +5,43 @@ export type Theme = "dark" | "light";
 /** Separate from the data key so theme never touches tracked data. */
 const THEME_KEY = "ninety-day-tracker-theme";
 
-/** Recharts draws SVG attributes, which can't read CSS variables, so chart colours live here. */
+/**
+ * Recharts draws SVG attributes, which can't read CSS variables, so chart colours live here.
+ * `url(#ndt-*)` values point at gradients defined once in <SvgDefs /> (components/SvgDefs.tsx).
+ */
 export const CHART = {
   dark: {
-    grid: "#1c212c",
-    axis: "#6b7280",
-    tooltipBg: "#151a24",
-    tooltipBorder: "#272d3b",
-    tooltipText: "#e6e8ee",
+    grid: "rgba(148,163,184,0.08)",
+    axis: "#7c859c",
+    tooltipBg: "rgba(10,14,32,0.94)",
+    tooltipBorder: "rgba(255,255,255,0.10)",
+    tooltipText: "#e8ecf6",
     cursor: "rgba(255,255,255,0.04)",
-    barToday: "#22c55e",
-    barStrong: "#16a34a",
-    barBase: "#24523a",
+    track: "rgba(148,163,184,0.12)",
+    barToday: "url(#ndt-bar-hi)",
+    barStrong: "url(#ndt-bar)",
+    barBase: "url(#ndt-bar-lo)",
+    /** Solid colour for thin lines: a gradient on a zero-height line doesn't render. */
+    ref: "#8b5cf6",
+    blue: "#3b82f6",
+    purple: "#8b5cf6",
+    orange: "#f97316",
   },
   light: {
-    grid: "#eceef2",
-    axis: "#8b93a1",
-    tooltipBg: "#ffffff",
-    tooltipBorder: "#e4e7ec",
+    grid: "rgba(15,23,42,0.06)",
+    axis: "#7a8399",
+    tooltipBg: "rgba(255,255,255,0.96)",
+    tooltipBorder: "rgba(15,23,42,0.08)",
     tooltipText: "#0f172a",
     cursor: "rgba(15,23,42,0.04)",
-    barToday: "#16a34a",
-    barStrong: "#22c55e",
-    barBase: "#a7e3bd",
+    track: "rgba(15,23,42,0.07)",
+    barToday: "url(#ndt-bar-hi)",
+    barStrong: "url(#ndt-bar)",
+    barBase: "url(#ndt-bar-lo-light)",
+    ref: "#7c3aed",
+    blue: "#2563eb",
+    purple: "#7c3aed",
+    orange: "#ea580c",
   },
 } as const;
 
@@ -54,7 +68,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0b0d12" : "#f6f7f9");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#050816" : "#eef1f8");
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
