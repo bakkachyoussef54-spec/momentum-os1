@@ -134,8 +134,11 @@ export default function Body() {
                 <XAxis dataKey="label" tick={{ fill: c.axis, fontSize: 11 }} tickLine={false} axisLine={false} />
                 <YAxis
                   yAxisId="kg"
-                  domain={["dataMin - 1", "dataMax + 1"]}
-                  tickFormatter={(v: number) => String(Math.round(v * 10) / 10)}
+                  domain={([min, max]: readonly number[]) => [
+                    Math.floor(Math.min(min, weightGoal?.target ?? min) - 1),
+                    Math.ceil(Math.max(max, weightGoal?.target ?? max) + 0.5),
+                  ]}
+                  allowDecimals={false}
                   tick={{ fill: c.axis, fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
